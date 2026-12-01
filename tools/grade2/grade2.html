@@ -528,7 +528,8 @@ const CLASS_DESC_ALL=['밴드 초과',...CLASS_KEYS.slice(0,7).reverse(),'밴드
 const OV_LABEL=['G1~G2','G2~G3','G3~G4'];
 
 function defaultCrit(){return{
-  gmap:{G1:'G1',G2:'G2',G3:'G2',G4:'G3',G5:'G3',G6:'G4'},            // (1) 현직급 → 변경 직급
+  gmap:{G1:'G1',G2:'G2',G3:'G2',G4:'G3',G5:'G3',G6:'G4'},            // (구) 현직급별 고정 변환 (gstart 가 없을 때만 사용)
+  gstart:[['G2',3],['G4',4],['G6',0]],                                // (1) 변경 직급 G2·G3·G4 시작 = [현직급, 현직급 년차] (G1 = G1 0년차부터)
   baseYr:{G1:1,G2:7,G3:7,G4:13,G5:13,G6:20},                           // 현직급 기본년차 (확인 필요)
   yStart:[1,7,13,20],                                                   // (2) 1~6 / 7~12 / 13~19 / 20+
   roles:[['정형 업무','G1'],['자율 · 기획 업무','G2'],['과제 리딩','G3'],['전략적 판단','G4']], // (3)
@@ -996,7 +997,7 @@ function sheetInfo(){
 }
 function setCrit(path,val){const c=S.crit;
   {const [a,i]=path.split('.');
-   if(a==='gmap'){c.gmap[i]=val;return;}if(a==='baseYr'){c.baseYr[i]=val===''?'':+val;return;}
+   if(a==='gmap'){c.gmap[i]=val;return;}if(a==='gstart'){const j=path.split('.')[2];c.gstart=(c.gstart||defaultCrit().gstart).map(x=>x.slice());if(j==='0')c.gstart[+i][0]=val;else c.gstart[+i][1]=Math.max(0,Math.round(+val||0));return;}if(a==='baseYr'){c.baseYr[i]=val===''?'':+val;return;}
    if(a==='yStart'){c.yStart[+i]=Math.max(2,+val||2);return;}if(a==='roles'){c.roles[+i][1]=val;return;}if(a==='w'){c.w[+i]=Math.max(0,+val||0);return;}if(a==='refDate'){c.refDate=/^\d{4}-\d{2}-\d{2}$/.test(val)?val:REF_DEFAULT;return;}if(a==='cuts'){c.cuts=compCuts(c);c.cuts[+i]=Math.min(4,Math.max(1,+val||1));return;}if(a==='roleMap'){c.roleMap=c.roleMap||{};c.roleMap[i]=val;return;}if(a==='salPick'){c.salPick=val;return;}}
   if(path==='ratePct'){c.rate=(+val||0)/100;return;}
   if(path==='mode'){c.mode=val;return;}
@@ -1223,10 +1224,22 @@ const inBand=(sal,g,c)=>{if(sal==null||!g)return true;const m=sal/1e4,b=c.bands[
 function salGrade(sal,c,tg){if(sal==null)return{g:null,t:'-'};const m=sal/1e4,b=c.bands;const ins=[0,1,2,3].filter(i=>m>=b[i][0]&&m<=b[i][1]).map(i=>i+1);
   const outT=tg?!ins.includes(tg):false;
   if(!ins.length)return m<b[0][0]?{g:1,t:'G1 (미달)',out:'under',outT}:{g:4,t:'G4 (초과)',out:'over',outT};
-  const g=tg&&ins.includes(tg)?tg:ins.slice().sort((x,y)=>Math.abs(x-(tg||x))-Math.abs(y-(tg||y))||x-y)[0];return{g,t:'G'+g,multi:ins.length>1,outT};}
+  const g=salMidGrade(m,c);return{g,t:'G'+g,multi:ins.length>1,outT};}
+// (4) Mid 기준 : 하위 직급 밴드 Mid 이상 = 상위 직급 (예: G2 4,700~6,700 → Mid 5,700 이상 G3 · 미만 G2)
+const salMids=c=>[0,1,2].map(i=>(c.bands[i][0]+c.bands[i][1])/2);
+function salMidGrade(m,c){const md=salMids(c);return m>=md[2]?4:m>=md[1]?3:m>=md[0]?2:1;}
+// (1) 현직급 년차 = 년차 기준일 연도 − 현직급 발령 연도 + 조정(±년) (발령 연도 = 0년차)
+function gradeYears(p){const d=new Date(dateStr(p.gdate));const a=Math.round(num(p.adj)||0);
+  if(!isNaN(d))return Math.max(0,REFD().getFullYear()-d.getFullYear()+a);const m=periodMonths(p);return m==null?null:Math.floor(m/12);}
+// (1) 변경 직급 : (현직급, 현직급 년차) 가 G2·G3·G4 시작점 이상이면 그 직급
+function chgGrade(p,c){const gs=c.gstart;if(!Array.isArray(gs)||gs.length<3)return gN((c.gmap||{})[p.grade]);
+  const gi=GRADE6.indexOf(p.grade);if(gi<0)return null;const y=gradeYears(p)??0;let r=1;
+  gs.forEach((st,k)=>{const si=GRADE6.indexOf(st[0]);if(gi>si||(gi===si&&y>=(+st[1]||0)))r=k+2;});return r;}
+function gstartRange(c,g){const gs=c.gstart,st=g===1?['G1',0]:gs[g-2],nx=g<4?gs[g-1]:null;const a=`${st[0]} ${+st[1]||0}년차`;
+  if(!nx)return a+' 이상';const ny=+nx[1]||0;if(ny>0)return`${a} ~ ${nx[0]} ${ny-1}년차`;const pi=GRADE6.indexOf(nx[0])-1;return pi<0?'-':`${a} ~ ${GRADE6[pi]} 전체`;}
 function g2calc(p,c,k){
-  const yrs=careerYears(p,c);const role=p.role||autoRole(p,c);const sg=salGrade(num(p.salary),c,gN(c.gmap[p.grade]));
-  const auto=[gN(c.gmap[p.grade]),yearGrade(yrs,c),p.role?roleGrade(p.role,c):gN((c.roleMap||c.gmap)[p.grade]),sg.g];
+  const yrs=careerYears(p,c);const role=p.role||autoRole(p,c);const cg=chgGrade(p,c);const sg=salGrade(num(p.salary),c,cg);
+  const auto=[cg,yearGrade(yrs,c),p.role?roleGrade(p.role,c):gN((c.roleMap||c.gmap)[p.grade]),sg.g];
   const ov=[0,1,2,3].map(i=>gN((p.ov||[])[i]));const v=auto.map((x,i)=>ov[i]!=null?ov[i]:x);
   let sw=0,ss=0;v.forEach((x,i)=>{const w=+c.w[i]||0;if(x!=null&&w>0){sw+=w;ss+=w*x;}});
   const score=sw?ss/sw:null;const cu=compCuts(c);const comp=score==null?null:score>=cu[2]-1e-9?4:score>=cu[1]-1e-9?3:score>=cu[0]-1e-9?2:1;
@@ -1523,9 +1536,10 @@ function newCritHTML(c,ro){ // ro=true: 보고용 읽기 전용
   const td=x=>`<td class="${ro?'':'in'}">${x}</td>`;
   return`<div class="crit-zone"><div class="zone-h"><b>1차 분류 기준</b><span>(1)~(4) 기준별 분류직급 → (5) 종합 등급</span></div>
   <div class="g2-crit r3">
-  <div class="panel"><h2>(1) 현직급 → 변경 직급</h2><div class="tw"><table class="crit-tbl"><thead><tr><th>현직급</th><th>변경 직급</th></tr></thead><tbody>
-    ${GRADE6_DESC.map(g=>`<tr><td><b>${g}</b></td>${td(gsel('gmap.'+g,c.gmap[g]))}</tr>`).join('')}</tbody></table></div>
-    <p class="note">※ 현직급별 고정 변환</p></div>
+  <div class="panel"><h2>(1) 현직급 → 변경 직급</h2><div class="tw"><table class="crit-tbl"><thead><tr><th>변경<br>직급</th><th>시작<br>현직급</th><th>시작<br>년차</th><th>구간 (현직급 · 년차)</th></tr></thead><tbody>
+    ${[4,3,2,1].map(g=>{const st=g===1?null:c.gstart[g-2];const n=S.people.filter(p=>String(p.name||'').trim()&&chgGrade(p,c)===g).length;
+      return`<tr><td><b>G${g}</b></td>${g===1?'<td>G1</td><td>0</td>':td(ro?`<b>${esc(st[0])}</b>`:`<select data-crit="gstart.${g-2}.0">${GRADE6.map(x=>`<option ${st[0]===x?'selected':''}>${x}</option>`).join('')}</select>`)+td(inp(`gstart.${g-2}.1`,st[1],0))}<td class="l">${gstartRange(c,g)} <span class="sub">${n}명</span></td></tr>`;}).join('')}</tbody></table></div>
+    <p class="note">※ 현직급 년차 = 년차 기준일 연도 − 현직급 발령 연도 + 조정(±년) (발령 연도 = 0년차) / 시작점 이상이면 그 변경 직급</p></div>
   <div class="panel"><h2>(2) 년차 기준</h2><div class="tw">
     <table class="crit-tbl"><thead><tr><th>직급</th><th>시작 년차</th><th>구간</th></tr></thead><tbody>
     ${[3,2,1,0].map(i=>`<tr><td><b>G${i+1}</b></td>${i===0?'<td>0</td>':td(inp('yStart.'+i,c.yStart[i],2))}<td>${yearRange(i,c)}</td></tr>`).join('')}</tbody></table>
@@ -1541,8 +1555,8 @@ function newCritHTML(c,ro){ // ro=true: 보고용 읽기 전용
   <div class="g2-crit r2">
   <div class="panel"><h2>(4) 연봉 · 신규 Pay-band <span class="sub">(만원)</span></h2><div class="tw"><table class="crit-tbl"><thead><tr><th>직급</th><th>하한</th><th>상한</th></tr></thead><tbody>
     ${[3,2,1,0].map(i=>`<tr><td><b>G${i+1}</b></td>${td(inp(`bands.${i}.0`,c.bands[i][0]))}${td(inp(`bands.${i}.1`,c.bands[i][1]))}</tr>`).join('')}
-    <tr><td class="l">밴드가 겹치는 금액</td><td colspan="2" class="l">(1) 변경 직급의 밴드 우선</td></tr></tbody></table></div>
-    <p class="note">※ 현 연봉이 들어가는 Pay-band 직급 / 하한 미만 = G1 · 상한 초과 = G4<br>※ <b style="color:var(--crit)">빨간 테두리</b> = 현 연봉이 (1) 변경 직급 밴드 밖 · 최종 확정(수기) 직급 밴드 밖</p></div>
+    ${[3,2,1].map(g=>`<tr><td class="l">G${g}→G${g+1} 경계</td><td colspan="2"><b>${nf(salMids(c)[g-1])}</b> <span class="sub">(G${g} Mid)</span></td></tr>`).join('')}</tbody></table></div>
+    <p class="note">※ Mid 기준 : 하위 직급 밴드 Mid 이상 = 상위 직급 · 미만 = 해당 직급 (예: G2 4,700~6,700 → 5,700 이상 G3) / G1 하한 미만 = G1 · G4 상한 초과 = G4<br>※ <b style="color:var(--crit)">빨간 테두리</b> = 현 연봉이 (1) 변경 직급 밴드 밖 · 최종 확정(수기) 직급 밴드 밖</p></div>
   <div class="panel g2-w"><h2>(5) 종합 등급 산출</h2><div class="pair tw pair-5">
     <table class="crit-tbl"><thead><tr><th>기준</th><th>가중치(%)</th></tr></thead><tbody>
     ${CRIT_N.map((l,i)=>`<tr><td class="l">${l}</td>${td(inp('w.'+i,c.w[i],0))}</tr>`).join('')}
@@ -1674,7 +1688,7 @@ function sheetClassN(){
       <th class="cm cm-l">(1) 현직급<br>변환</th><th class="cm">(2) 년차</th><th class="cm">(3) 직무<br>역할</th><th class="cm cm-r">(4) 연봉<br>Pay-band</th><th class="ev1">남은<br>정년</th><th class="cs cs-l">종합<br>점수</th><th class="cs cs-r key-col">산출<br>직급</th><th>일치</th><th class="ev1">최종 확정<br>(수기)</th><th>적용<br>직급</th><th class="cg">특이사항<br>(보고용)</th></tr></thead><tbody>
     ${rows.map(r=>{const p=r.p,G=r.G2;const cell=(i,txt,v)=>`<td class="gv ${G.v[i]==null?'na':G.hit(i)?'same':'diff'} ${i===0?'ev1':''}" data-v="${v??''}" data-ft="${esc(txt)}">${txt}</td>`;
       return`<tr class="${r.fin?'confirmed':''}"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.age)}</td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td>
-       <td data-v="${GRADE6.indexOf(p.grade)}" data-ft="${esc(p.grade)}">${esc(p.grade)}</td><td data-v="${periodMonths(p)??''}" class="${num(p.adj)?'adjc':''}">${esc(periodText(p))}</td><td data-v="${num(p.adj)??''}">${num(p.adj)?(num(p.adj)>0?'+':'')+num(p.adj):''}</td><td data-v="${p.newbie?-1:(num(p.career)??'')}" data-ft="${p.newbie?'신입':(num(p.career)?num(p.career):'경력')}">${p.newbie?'<span class="pill p-auto">신입</span>':(num(p.career)?num(p.career):'')}</td>
+       <td data-v="${GRADE6.indexOf(p.grade)}" data-ft="${esc(p.grade)}">${esc(p.grade)}</td><td data-v="${periodMonths(p)??''}" class="${num(p.adj)?'adjc':''}">${esc(periodText(p))}${gradeYears(p)!=null?` <span class="sub">(${gradeYears(p)}년차)</span>`:''}</td><td data-v="${num(p.adj)??''}">${num(p.adj)?(num(p.adj)>0?'+':'')+num(p.adj):''}</td><td data-v="${p.newbie?-1:(num(p.career)??'')}" data-ft="${p.newbie?'신입':(num(p.career)?num(p.career):'경력')}">${p.newbie?'<span class="pill p-auto">신입</span>':(num(p.career)?num(p.career):'')}</td>
        <td data-v="${G.yrs??''}" title="${esc(num(p.yrsM)!=null?`수기 ${num(p.yrsM)}년차 (자동 ${autoYears(p)??'-'}년차)`:tenureTip(p))}">${G.yrs==null?'-':G.yrs+'년차'}</td><td class="num" data-v="${r.sal??''}">${fW(r.sal)}</td>
        ${[0,1,2,3].map(i=>ocell(r,i,c)).join('')}
        <td class="ev1 ref" data-v="${r.rem??''}">${r.rem==null?'-':r.rem+'년'}</td>
@@ -1748,7 +1762,7 @@ function sheetReportN(){
       <div class="scroll"><table class="rtbl"><thead><tr><th>(4) 직급</th><th>연봉 구간(만원)</th><th>인원</th><th>비율</th></tr></thead><tbody>
       ${[4,3,2,1].map(g=>{const n=rows.filter(r=>r.G2.v[3]===g).length;return`<tr><td class="gc${g}"><b>G${g}</b></td><td>${nf(c.bands[g-1][0])} ~ ${nf(c.bands[g-1][1])}${g===4?' · 상한 초과 포함':g===1?' · 하한 미만 포함':''}</td><td>${n}</td><td>${pct(n,N)}</td></tr>`;}).join('')}
       <tr class="tot"><td><b>계</b></td><td></td><td><b>${rows.filter(r=>r.G2.v[3]!=null).length}</b></td><td>100.0%</td></tr></tbody></table></div>
-      <p class="note">※ 밴드가 겹치는 금액은 (1) 변경 직급 밴드 우선 / 변경 직급 밴드 밖 ${rows.filter(r=>r.G2.salOutT).length}명 / 하한 미만 ${rows.filter(r=>r.G2.salOut==='under').length}명 · 상한 초과 ${rows.filter(r=>r.G2.salOut==='over').length}명</p></div>
+      <p class="note">※ 밴드가 겹치는 금액은 Mid 기준 (하위 직급 Mid 이상 = 상위 직급) / 변경 직급 밴드 밖 ${rows.filter(r=>r.G2.salOutT).length}명 / 하한 미만 ${rows.filter(r=>r.G2.salOut==='under').length}명 · 상한 초과 ${rows.filter(r=>r.G2.salOut==='over').length}명</p></div>
     <div><h3 class="rpt-h3">(4) 직급별 Pay-band</h3>${bandSvg(c,rows,true)}</div></div></div>
 </div>`;
   body.querySelector('#rpt-print').onclick=()=>window.print();
@@ -1781,7 +1795,7 @@ function tplBook(){const wb=XLSX.utils.book_new();
 function infoBook(){const wb=XLSX.utils.book_new();
   const rows=S.people.filter(p=>String(p.name||'').trim()).map(p=>[p.id,p.name,p.birth||'',num(p.age)??'',p.dept,p.job,p.title,p.grade,dateStr(p.hire),dateStr(p.gdate),periodBaseText(p),num(p.adj)??'',p.newbie?'신입':'경력',p.newbie?'':(num(p.career)??''),num(p.salary)??'',p.eval||'',p.role||'',p.final||'',p.step??'',p.special?'특이':'',...[0,1,2,3].map(i=>(p.ov||[])[i]||''),num(p.yrsM)??'',p.special2?'특이':'']);
   XLSX.utils.book_append_sheet(wb,sheetFromAoa([IMP_HEAD,...rows],[9,9,12,6,12,8,8,7,12,12,11,8,8,10,13,8,14,9,8,8,8,8,8,8,9,9],[14]),'기본정보');
-  const c=S.crit;const aoa=[['구분','항목','값'],...GRADE6_DESC.map(g=>['(1) 현직급 변환',g,c.gmap[g]]),
+  const c=S.crit;const aoa=[['구분','항목','값'],...[4,3,2].map(g=>['(1) 변경 직급 시작',`G${g}`,`${c.gstart[g-2][0]} ${c.gstart[g-2][1]}년차`]),
     ...[3,2,1,0].map(i=>['(2) 년차 시작',`G${i+1}`,c.yStart[i]]),...c.roles.map(r=>['(3) 직무 역할',r[0],r[1]]),...[3,2,1,0].map(i=>['(4) Pay-band(만원)',`G${i+1}`,`${c.bands[i][0]}~${c.bands[i][1]}`]),
     ...CRIT_N.map((l,i)=>['(5) 가중치(%)',l,c.w[i]]),...[4,3,2,1].map(g=>['(5) 종합 점수 구간',`G${g}`,cutRange(c,g)])];
   XLSX.utils.book_append_sheet(wb,sheetFromAoa(aoa,[18,22,12]),'분류기준(참고)');
@@ -1814,7 +1828,8 @@ function importCrit(wb){
   const w2=wb.Sheets['분류기준(참고)'];if(!w2)return '';
   const R=XLSX.utils.sheet_to_json(w2,{header:1,defval:''}).slice(1);const c=S.crit;let n=0;const gi=x=>/^G([1-6])$/.test(String(x).trim())?String(x).trim():null;
   R.forEach(([k,a,v])=>{k=String(k);a=String(a).trim();
-    if(k.startsWith('(1)')&&gi(a)&&/^G[1-4]$/.test(String(v).trim())){c.gmap[a]=String(v).trim();n++;}
+    if(k.startsWith('(1) 변경 직급 시작')&&/^G[2-4]$/.test(a)){const m=String(v).match(/(G[1-6])\s*(\d+)/);if(m){c.gstart=(c.gstart||defaultCrit().gstart).map(x=>x.slice());c.gstart[+a[1]-2]=[m[1],+m[2]];n++;}}
+    else if(k.startsWith('(1)')&&gi(a)&&/^G[1-4]$/.test(String(v).trim())){c.gmap[a]=String(v).trim();n++;}
     else if(k.startsWith('(2)')&&gi(a)&&num(v)!=null){c.yStart[+a[1]-1]=num(v);n++;}
     else if(k.startsWith('(3)')){const r=c.roles.find(x=>x[0].replace(/\s/g,'')===a.replace(/\s/g,''));if(r&&/^G[1-4]$/.test(String(v).trim())){r[1]=String(v).trim();n++;}}
     else if(k.startsWith('(4)')&&gi(a)){const m=String(v).match(/(\d[\d,]*)\s*~\s*(\d[\d,]*)/);if(m){c.bands[+a[1]-1]=[+m[1].replace(/,/g,''),+m[2].replace(/,/g,'')];n++;}}
@@ -2936,7 +2951,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=17;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=18;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
