@@ -17,8 +17,8 @@ NAME = "SG한국삼공_직급분류_신규기준"
 CDN_TAG = '<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>'
 
 
-def main(lib_path: str) -> None:
-    body = (HERE / "grade2.html").read_text(encoding="utf-8")
+def main(lib_path: str, src: str = "grade2.html", out_dir: str = "") -> None:
+    body = (HERE / src).read_text(encoding="utf-8")
     lib = pathlib.Path(lib_path).read_text(encoding="utf-8")
     if CDN_TAG not in body:
         sys.exit("grade2.html에서 SheetJS 스크립트 태그를 찾지 못했습니다.")
@@ -36,7 +36,7 @@ def main(lib_path: str) -> None:
         f'start "" "%~dp0{NAME}.html"\r\n'
     ).encode("cp949")
 
-    out = HERE / "dist"
+    out = pathlib.Path(out_dir) if out_dir else HERE / "dist"
     out.mkdir(exist_ok=True)
     zpath = out / f"{NAME}.zip"
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
@@ -50,4 +50,6 @@ def main(lib_path: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "package/dist/xlsx.full.min.js")
+    # 사용: build_zip.py <xlsx.full.min.js> [원본 html (기본 grade2.html)] [출력 폴더 (기본 dist)]
+    a = sys.argv[1:]
+    main(a[0] if a else "package/dist/xlsx.full.min.js", a[1] if len(a) > 1 else "grade2.html", a[2] if len(a) > 2 else "")
