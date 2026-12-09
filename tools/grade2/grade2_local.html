@@ -1430,7 +1430,7 @@ function sampleFrom(c){return{sal:4000,age:27,year:(+c.baseYear||BASE_YEAR)+1,re
 // 승진 정액 인상 안 (1)~(3) : [G1→G2, G2→G3, G3→G4] 만원
 const SM_PLANS=()=>[[400,450,450],[400,450,500],[400,450,400]];
 function sampleState(){if(!S.sample)S.sample=sampleFrom(S.crit);const m=S.sample;m.pmode='amt';
-  if(!Array.isArray(m.plans)||m.plans.length!==3)m.plans=SM_PLANS();if(!m.show||!('p0' in m.show))m.show={p0:true,p1:true,p2:true};return m;}
+  if(!Array.isArray(m.plans)||m.plans.length!==3)m.plans=SM_PLANS();if(!m.show||!('p0' in m.show))m.show={p0:true,p1:true,p2:true};if(!(+m.delay>=1))m.delay=1;return m;}
 const smPlan=(m,k)=>Object.assign({},m,{pmode:'amt',promo:m.plans[k].map(x=>+x||0)});
 const smName=k=>`정액 인상(${k+1})`;
 // 입사(1년차) = t0 · 매년 직급 근속 년차 +1 · 근속 년차 ≥ 승진 대상 년차면 심사 → 누락 횟수 × 지연(년)만큼 탈락 후 승진
@@ -1438,7 +1438,7 @@ const smName=k=>`정액 인상(${k+1})`;
 function simSample(m,miss,noPromo,capOv){const capOn=capOv==null?!!m.cap:capOv;const E=Math.max(0,(+m.retAge||55)-(+m.age||0));const r=(+m.rate||0)/100;
   const G=[1],W=[(+m.sal||0)*1e4],IN=[1],MISS=[false],UP=[false],CAPD=[false];let cur=1,inG=1,fail=0;const D=[];
   for(let t=1;t<=E;t++){const prev=W[t-1];inG++;let up=false,ms=false;
-    if(!noPromo&&cur<4&&inG>=(+m.stay[cur-1]||1)){if(fail<(+miss[cur-1]||0)*(+m.delay||0)){fail++;ms=true;}else{cur++;inG=1;fail=0;up=true;D.push(t);}}
+    if(!noPromo&&cur<4&&inG>=(+m.stay[cur-1]||1)){if(fail<(+miss[cur-1]||0)*Math.max(1,+m.delay||1)){fail++;ms=true;}else{cur++;inG=1;fail=0;up=true;D.push(t);}}
     let nx=!up?prev*(1+r):m.pmode==='rate'?prev*(1+r+(+m.prate[cur-2]||0)/100):prev*(1+r)+(+m.promo[cur-2]||0)*1e4;const mx=(+m.mx[cur-1]||0)*1e4;let cp=false;
     if(capOn&&mx){if(prev>=mx){nx=prev;cp=true;}else if(nx>=mx){nx=mx;cp=true;}}
     G[t]=cur;W[t]=nx;IN[t]=inG;MISS[t]=ms;UP[t]=up;CAPD[t]=cp;}
@@ -1485,7 +1485,7 @@ function sheetSample(){
     <tr><td class="l">입사 연봉(만원)</td><td class="in">${inp('sal',m.sal)}</td><td class="l">입사 나이(세)</td><td class="in">${inp('age',m.age)}</td></tr>
     <tr><td class="l">입사 연도</td><td class="in">${inp('year',m.year)}</td><td class="l">정년(만 나이)</td><td class="in">${inp('retAge',m.retAge)}</td></tr>
     <tr><td class="l">연 상승률(%)</td><td class="in">${inp('rate',m.rate,'0.1')}</td><td class="l">직급 상한(CAP)</td><td class="in"><select data-sm="cap"><option value="1" ${m.cap?'selected':''}>상한 있음 (상한에서 동결)</option><option value="0" ${m.cap?'':'selected'}>상한 없음</option></select></td></tr>
-    <tr><td class="l">누락 1회당 지연(년)</td><td class="in">${inp('delay',m.delay)}</td><td class="l" colspan="2"><button type="button" id="sm-reset">분류 기준 값으로 다시 가져오기</button></td></tr></tbody></table></div>
+    <tr><td class="l">누락 1회당 지연(년)</td><td class="in"><input type="number" min="1" data-sm="delay" value="${m.delay}"></td><td class="l" colspan="2"><button type="button" id="sm-reset">분류 기준 값으로 다시 가져오기</button></td></tr></tbody></table></div>
     <p class="note">※ 입사 연도 = 1년차 · 연봉 = 입사 연봉 / 다음 해부터 매년 전년 × (1+상승률) / 처음 값은 분류 기준(④ · ⑧ · Pay-band)에서 복사, 이후 따로 저장</p></div>
    <div class="panel"><h2>승진 · 누락 · 승진 인상 <span class="sub">(노란색 수정 가능)</span></h2><div class="tw"><table class="crit-tbl"><thead><tr><th>승진 단계</th><th>승진 대상<br>(근속 년차 이상)</th><th>진급누락(회)</th><th>정액 인상(1)<br>(만원)</th><th>정액 인상(2)<br>(만원)</th><th>정액 인상(3)<br>(만원)</th><th>새 직급 상한(만원)</th></tr></thead><tbody>
     ${['G1 → G2','G2 → G3','G3 → G4'].map((l,i)=>`<tr><td><b>${l}</b></td><td class="in">${inp('stay.'+i,m.stay[i])}</td><td class="in">${inp('miss.'+i,m.miss[i])}</td>${[0,1,2].map(k=>`<td class="${m.show['p'+k]?'in':'in sm-off'}">${inp('plans.'+k+'.'+i,m.plans[k][i])}</td>`).join('')}<td class="in">${inp('mx.'+(i+1),m.mx[i+1])}</td></tr>`).join('')}
@@ -1495,7 +1495,7 @@ function sheetSample(){
   ${!ks.length?'<p class="note" style="margin-top:14px">정액 인상 (1)~(3) 중 하나 이상 체크하면 결과가 나옵니다.</p>':''}${cmp}${ks.map(sec).join('')}</div>`;
   body.querySelectorAll('[data-sm]').forEach(el=>el.onchange=()=>{const [a,i,j]=el.dataset.sm.split('.');const v=el.value;
     if(a==='plans'){m.plans=m.plans.map(x=>x.slice());m.plans[+i][+j]=Math.max(0,+v||0);}
-    else if(a==='cap')m.cap=v==='1';else if(i!=null){m[a][+i]=Math.max(a==='stay'?1:0,+v||0);}else m[a]=a==='rate'?(+v||0):Math.max(0,+v||0);
+    else if(a==='cap')m.cap=v==='1';else if(i!=null){m[a][+i]=Math.max(a==='stay'?1:0,+v||0);}else m[a]=a==='rate'?(+v||0):a==='delay'?Math.max(1,+v||1):Math.max(0,+v||0);
     save();const y=window.scrollY;setTimeout(()=>{sheetSample();window.scrollTo(0,y);});});
   body.querySelectorAll('[data-smshow]').forEach(el=>el.onchange=()=>{m.show[el.dataset.smshow]=el.checked;save();const y=window.scrollY;setTimeout(()=>{sheetSample();window.scrollTo(0,y);});});
   body.querySelector('#sm-reset').onclick=()=>{const sh=m.show,pl=m.plans;S.sample=sampleFrom(S.crit);S.sample.show=sh;S.sample.plans=pl;save();sheetSample();toast('분류 기준(④ · ⑧ · Pay-band) 값을 샘플로 다시 가져왔습니다. 이후 수정은 샘플에만 적용됩니다.');};
