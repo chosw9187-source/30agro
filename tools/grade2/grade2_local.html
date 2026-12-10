@@ -439,7 +439,7 @@ textarea{width:100%;min-height:110px;font:12px/1.4 ui-monospace,Menlo,Consolas,m
 tbody tr.row-sel>td{background-image:linear-gradient(rgba(23,58,94,.10),rgba(23,58,94,.10))!important;box-shadow:inset 0 2.5px 0 var(--navy),inset 0 -2.5px 0 var(--navy)}
 tbody tr.row-sel>td:first-child{box-shadow:inset 0 2.5px 0 var(--navy),inset 0 -2.5px 0 var(--navy),inset 3px 0 0 var(--navy)}
 tbody tr.row-sel>td:last-child{box-shadow:inset 0 2.5px 0 var(--navy),inset 0 -2.5px 0 var(--navy),inset -3px 0 0 var(--navy)}
-tbody tr.row-sel>td input,tbody tr.row-sel>td select{font-weight:700}
+tbody tr.row-sel>td input,tbody tr.row-sel>td select{color:var(--navy)}
 
 .g2-cls td .pill.p-auto{font-size:11px} #info-tbl td.chk{text-align:center} #info-tbl td.chk input{width:16px;height:16px;accent-color:var(--accent)}
 
@@ -1234,12 +1234,13 @@ function gstartRange(c,g){const gs=c.gstart,st=g===1?['G1',0]:gs[g-2],nx=g<4?gs[
 function g2calc(p,c,k){
   const yrs=careerYears(p,c);const role=p.role||autoRole(p,c);const cg=chgGrade(p,c);const sg=salGrade(num(p.salary),c,cg);
   const auto=[cg,yearGrade(yrs,c),p.role?roleGrade(p.role,c):gN((c.roleMap||c.gmap)[p.grade]),sg.g];
-  const ov=[0,1,2,3].map(i=>gN((p.ov||[])[i]));const v=auto.map((x,i)=>ov[i]!=null?ov[i]:x);
+  if(p.peak)auto[3]=null; // 임금피크제 : 연봉 영향 제외
+  const ov=[0,1,2,3].map(i=>gN((p.ov||[])[i]));if(p.peak)ov[3]=null;const v=auto.map((x,i)=>ov[i]!=null?ov[i]:x);
   let sw=0,ss=0;v.forEach((x,i)=>{const w=+c.w[i]||0;if(x!=null&&w>0){sw+=w;ss+=w*x;}});
   const score=sw?ss/sw:null;const cu=compCuts(c);const comp=score==null?null:score>=cu[2]-1e-9?4:score>=cu[1]-1e-9?3:score>=cu[0]-1e-9?2:1;
   const hit=i=>{const x=v[i];if(x==null||comp==null)return false;return Math.round(x)===comp;};
   const avail=v.filter(x=>x!=null).length;const agree=[0,1,2,3].filter(hit).length;
-  return{yrs,v,score,comp,agree,avail,hit,auto,ov,role,roleAuto:!p.role&&!!role,salT:sg.t,salOut:sg.out,salOutT:sg.outT};}
+  return{yrs,v,score,comp,agree,avail,hit,auto,ov,role,roleAuto:!p.role&&!!role,salT:p.peak?'임금피크 (제외)':sg.t,salOut:p.peak?null:sg.out,salOutT:p.peak?false:sg.outT,peak:!!p.peak};}
 
 // 최종 확정 칸 색: 수기 직급 밴드 밖 = 빨강 / 종합 등급과 다름 = 주황 / 같음 = 초록
 function finCls(r,c){const p=r.p;if(!p.final)return'';const f=gN(p.final);if(!inBand(r.sal,f,c))return'c-bad';return r.comp&&f!==r.comp?'c-warn':'c-fin';}
@@ -1377,7 +1378,7 @@ function sheetFinalN(){
     ${rows.map(r=>{const p=r.p,g=r.app;const fb=g&&r.step?T2(c,g,r.step):null;const note=[r.p.final?(r.p.special?'1차 특이인원 판단':'1차 최종 확정'):'',r.stepManual?'2차 수기 년차':'',r.p.special2?'2차 특이인원':''].filter(Boolean).join(' · ');
       return`<tr data-kf="${keyFlags(r,c).length?1:0}"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${GRADE6.indexOf(p.grade)}" data-ft="${esc(p.grade)}"><b>${esc(p.grade)}</b></td>
        <td class="cs cs-l ${gCls(g)}" data-v="${g??''}" data-ft="${gTxt(g)}"><b>${gTxt(g)}</b></td><td class="cs key-col ${keyFlags(r,c).length?'key-flag':''}" data-v="${(g||0)*100+(r.step||0)}" data-ft="${s2Label(r)}" title="${esc(keyFlags(r,c).join(' · '))}"><b>${s2Label(r)}</b>${kfWhy(keyFlags(r,c))}</td>
-       <td class="num" data-v="${r.sal??''}" title="직급 년차 기준연봉 ${fW(fb)}원 (참고)">${fW(r.sal)}${bandRng(g,c)}</td>${pbCell(r.sal,g,c)}${pbJudge(r.sal,g,c,note)}</tr>`;}).join('')}
+       <td class="num" data-v="${r.sal??''}" title="직급 년차 기준연봉 ${fW(fb)}원 (참고)">${fW(r.sal)}${bandRng(g,c)}</td>${pbCell(r.sal,g,c)}${p.peak?`<td class="l"><b>임금피크제</b> · 연봉 판정 제외${note?`<div class="note" style="margin:0">${esc(note)}</div>`:''}</td>`:pbJudge(r.sal,g,c,note)}</tr>`;}).join('')}
     ${SP.map(p=>{const gr=String(p.grade).trim().toUpperCase(),y=careerYears(p,c),lb=`${gr}·${y==null?'-':y+'년차'}`,sal=num(p.salary);
       return`<tr data-kf="0" class="s-row"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${10+SGR.indexOf(gr)}" data-ft="${gr}"><b>${gr}</b></td>
        <td class="cs cs-l" data-v="${-1}" data-ft="${gr}"><b>${gr}</b></td><td class="cs key-col" data-v="${-100+(y||0)}" data-ft="${lb}"><b>${lb}</b></td>
@@ -1642,7 +1643,7 @@ function sheetCrit2(){
 /* ---- 1차 분류 › 기본정보 ---- */
 const INFO_COLS2=[['id','사번','text',58],['name','이름','text',56],['birth','생년월일','date',104],['age','나이','number',40],['dept','부서','text',80],['job','직군','text',52],['title','직책','text',44],
   ['grade','현직급','grade',52],['hire','입사일','date',104],['_rem','남은<br>정년','auto',36],['gdate','현직급<br>발령일','date',104],['_per','현직급 기간<br>(조정 포함)','auto',70],['adj','조정<br>(±년, 수기)','number',48],['newbie','신입','check',40],['career','경력인정<br>(년, 수기)','number',52],
-  ['yrsM','년차<br>(자동/수기)','yrs',64],['salary','현 연봉(원)','won',96],['eval','인사<br>평가','eval',56],['role','직무 역할','role',118]];
+  ['yrsM','년차<br>(자동/수기)','yrs',64],['salary','현 연봉(원)','won',96],['peak','임금<br>피크제','peak',48],['eval','인사<br>평가','eval',56],['role','직무 역할','role',118]];
 function sheetInfoN(){
   const body=document.getElementById('sheet-body');const c=S.crit;
   body.innerHTML=`<div class="panel"><div class="bar"><h2 class="grow" style="margin:0">인원 기본정보 <span class="sub">(노란 칸 입력 · 직무 역할 · 인사평가 선택)</span></h2>
@@ -1654,6 +1655,7 @@ function sheetInfoN(){
     if(t==='auto')return`<td class="auto" data-auto="${k}"></td>`;
     if(t==='yrs')return`<td class="in yrs"><input type="text" inputmode="numeric" data-f="yrsM" value="${num(p.yrsM)!=null?num(p.yrsM)+'년차':''}" aria-label="${esc(p.name)} 년차 (비우면 자동)"></td>`;
     if(t==='check')return`<td class="in chk" data-v="${p[k]?1:0}" data-ft="${p[k]?'신입':'경력'}"><input type="checkbox" data-f="${k}" ${p[k]?'checked':''} aria-label="${esc(p.name)} 신입 여부"></td>`;
+    if(t==='peak')return`<td class="in chk" data-v="${p.peak?1:0}" data-ft="${p.peak?'대상':'-'}" title="임금피크제 대상 : 1차 분류 (4) 연봉 기준 제외 · 연봉 판정 제외"><input type="checkbox" data-f="peak" ${p.peak?'checked':''} aria-label="${esc(p.name)} 임금피크제 대상"></td>`;
     if(t==='grade')return`<td class="in"><select data-f="${k}"><option value=""></option>${GRADE6.concat(SGR).map(g=>`<option ${p[k]===g?'selected':''}>${g}</option>`).join('')}</select></td>`;
     if(t==='eval')return`<td class="in"><select data-f="eval" aria-label="인사평가"><option value="">미입력</option>${EVALS.map(e=>`<option ${p.eval===e?'selected':''}>${e}</option>`).join('')}</select></td>`;
     if(t==='role'){const ar=autoRole(p,c);return`<td class="in ${p.role?'':'role-auto'}"><select data-f="role"><option value="">${ar?esc(ar):'미입력'}</option>${[...c.roles].reverse().map(r=>`<option ${p.role===r[0]?'selected':''}>${esc(r[0])}</option>`).join('')}</select></td>`;}
@@ -1663,7 +1665,7 @@ function sheetInfoN(){
   tb.addEventListener('change',e=>{const el=e.target,tr=el.closest('tr');if(!tr||!el.dataset.f)return;const p=S.people[+tr.dataset.i];const k=el.dataset.f;
     if(el.dataset.won!==undefined){const n=num(el.value);p[k]=n==null?'':n;el.value=n==null?'':fW(n);}
     else if(k==='yrsM'){const d=parseInt(String(el.value).replace(/[^0-9]/g,''),10);p.yrsM=d>=0&&String(el.value).trim()!==''?d:'';el.value=p.yrsM!==''?p.yrsM+'년차':'';}
-    else if(el.type==='checkbox'){p[k]=el.checked;const td=el.closest('td');td.dataset.v=el.checked?1:0;td.dataset.ft=el.checked?'신입':'경력';}
+    else if(el.type==='checkbox'){p[k]=el.checked;const td=el.closest('td');td.dataset.v=el.checked?1:0;td.dataset.ft=k==='peak'?(el.checked?'대상':'-'):(el.checked?'신입':'경력');if(k==='peak')toast(`${p.name} 임금피크제 ${el.checked?'대상 → 1차 분류 (4) 연봉 기준 제외':'해제 → (4) 연봉 기준 다시 반영'}`);}
     else p[k]=(el.type==='number')?(el.value===''?'':+el.value):el.value;if(k==='gdate')p.period='';if(k==='birth')applyBirthAges();save();if(k==='grade'||k==='role'){const y=window.scrollY;sheetInfoN();window.scrollTo(0,y);return;}refreshInfoN();if(['career','adj','hire','newbie'].includes(k)&&num(p.yrsM)!=null)toast(`${p.name}은(는) 년차(수기) ${num(p.yrsM)}년차가 입력되어 있어 년차가 바뀌지 않습니다. 자동 계산 ${autoYears(p)??'-'}년차를 쓰려면 년차(수기) 칸을 비우세요.`);});
   tb.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;{const q=S.people[+d.dataset.del];if(q&&String(q.name||'').trim()&&!confirm(`${q.name}${q.id?' ('+q.id+')':''} 님을 삭제할까요?`))return;}S.people.splice(+d.dataset.del,1);save();sheetInfoN();});
   body.querySelector('#add-row').onclick=()=>{S.people.push({id:'',name:'',birth:'',age:'',dept:'',job:'',title:'',grade:'',hire:'',gdate:'',period:'',adj:'',newbie:false,career:'',salary:'',eval:'',role:'',final:''});save();delete SORTST.info;sheetInfoN();};
@@ -1784,7 +1786,7 @@ function sheetReportN(){
 }
 
 /* ---- 엑셀 (기본정보) ---- */
-const IMP_HEAD=['사번','이름','생년월일','나이','부서','직군','직책','현직급','입사일','현직급 발령일','현직급 기간','조정(±년)','신입 여부','경력인정(년)','현 연봉','인사평가','직무 역할','최종 확정','2차 년차','특이사항','(1) 수기','(2) 수기','(3) 수기','(4) 수기','년차(수기)','2차 특이사항'];
+const IMP_HEAD=['사번','이름','생년월일','나이','부서','직군','직책','현직급','입사일','현직급 발령일','현직급 기간','조정(±년)','신입 여부','경력인정(년)','현 연봉','인사평가','직무 역할','최종 확정','2차 년차','특이사항','(1) 수기','(2) 수기','(3) 수기','(4) 수기','년차(수기)','2차 특이사항','임금피크제'];
 function tableBook(id,sheet){const wb=XLSX.utils.book_new();const tbl=document.getElementById(id);const hr=tbl.tHead.rows[tbl.tHead.rows.length-1];
   const idx=[...hr.cells].map((th,i)=>th.hasAttribute('data-nosort')||th.classList.contains('col-hid')?-1:i).filter(i=>i>=0);
   const head=idx.map(i=>hr.cells[i].innerHTML.replace(/<br\s*\/?>/g,' ').replace(/<[^>]+>/g,'').replace(/[▾▲▼]/g,'').replace(/\s+/g,' ').trim());
@@ -1800,10 +1802,11 @@ function tplBook(){const wb=XLSX.utils.book_new();
     ['부서 · 직군 · 직책','선택','표시 · 검색용'],['현직급','필수','G1 ~ G6 → (1) 현직급 변환'],['입사일','필수','2018-01-02 형식 → 입사일~현직급 발령일 기간 → (2) 년차'],['현직급 발령일','필수*','→ 현직급 기간 자동 · 입사일~발령일 기간과 함께 (2) 년차 (발령일이 없으면 「현직급 기간」에 0년0개월 형식 입력)'],
     ['조정(±년)','선택','더하거나 뺄 연수 (예: 3, −1) → 현직급 기간 · (2) 년차에 반영'],['신입 여부','필수','신입 / 경력 → 신입은 입사일부터 년차 계산 (경력인정 없음)'],['경력인정(년)','경력직','입사 전 인정 경력 연수 (예: 2, 1.5) → (2) 년차 / 신입은 비움'],['년차(수기)','선택','자동 계산 대신 쓸 년차 숫자 (비우면 자동)'],['현 연봉','필수','원 단위 숫자 → (4) 연봉 Pay-band'],['인사평가','선택','S · A+ · A · B · C (정년 최종연봉 · 생애연봉 승진 누락, 비우면 S)'],
     ['직무 역할','선택','정형 업무 · 자율 · 기획 업무 · 과제 리딩 · 전략적 판단 (비우면 분류 기준 (3) 현직급별 직무 역할 직급 일괄 적용)'],['최종 확정','선택','G1 ~ G4 (비우면 종합 등급 적용, 현 연봉이 해당 밴드 밖이면 빨간 표시)'],['2차 년차','선택','숫자 (비우면 자동)'],['특이사항','선택','「특이」 입력 시 보고용 특이인원'],
+    ['임금피크제','선택','「대상」 입력 시 임금피크제 대상 → 1차 분류 (4) 연봉 기준 제외 (나머지 기준으로 종합 점수) · 최종 직급 연봉 판정 제외'],['현직급 S1~S4','선택','S직군은 분류 없이 원직급 · 년차 그대로 최종 직급에 표시'],
     ['',''],['※ 머리글 이름으로 열을 찾으므로 열 순서는 바꿔도 됨 / 예시 2행(가상 인원)은 지우고 입력','','']];
   XLSX.utils.book_append_sheet(wb,sheetFromAoa(guide,[18,10,70]),'작성 안내');return wb;}
 function infoBook(){const wb=XLSX.utils.book_new();
-  const rows=S.people.filter(p=>String(p.name||'').trim()).map(p=>[p.id,p.name,p.birth||'',num(p.age)??'',p.dept,p.job,p.title,p.grade,dateStr(p.hire),dateStr(p.gdate),periodBaseText(p),num(p.adj)??'',p.newbie?'신입':'경력',p.newbie?'':(num(p.career)??''),num(p.salary)??'',p.eval||'',p.role||'',p.final||'',p.step??'',p.special?'특이':'',...[0,1,2,3].map(i=>(p.ov||[])[i]||''),num(p.yrsM)??'',p.special2?'특이':'']);
+  const rows=S.people.filter(p=>String(p.name||'').trim()).map(p=>[p.id,p.name,p.birth||'',num(p.age)??'',p.dept,p.job,p.title,p.grade,dateStr(p.hire),dateStr(p.gdate),periodBaseText(p),num(p.adj)??'',p.newbie?'신입':'경력',p.newbie?'':(num(p.career)??''),num(p.salary)??'',p.eval||'',p.role||'',p.final||'',p.step??'',p.special?'특이':'',...[0,1,2,3].map(i=>(p.ov||[])[i]||''),num(p.yrsM)??'',p.special2?'특이':'',p.peak?'대상':'']);
   XLSX.utils.book_append_sheet(wb,sheetFromAoa([IMP_HEAD,...rows],[9,9,12,6,12,8,8,7,12,12,11,8,8,10,13,8,14,9,8,8,8,8,8,8,9,9],[14]),'기본정보');
   const c=S.crit;const aoa=[['구분','항목','값'],...[4,3,2].map(g=>['(1) 변경 직급 시작',`G${g}`,`${c.gstart[g-2][0]} ${c.gstart[g-2][1]}년차`]),
     ...[3,2,1,0].map(i=>['(2) 년차 시작',`G${i+1}`,c.yStart[i]]),...c.roles.map(r=>['(3) 직무 역할',r[0],r[1]]),...[3,2,1,0].map(i=>['(4) Pay-band(만원)',`G${i+1}`,`${c.bands[i][0]}~${c.bands[i][1]}`]),
@@ -1818,13 +1821,13 @@ function importWorkbook(wb,fname,addOnly){
   const H=A[hi].map(v=>String(v).replace(/\s/g,''));const col=f=>H.findIndex(f);
   const C={id:col(h=>h.includes('사번')),name:col(h=>h==='이름'),birth:col(h=>h.includes('생년')),age:col(h=>h==='나이'),dept:col(h=>h.includes('부서')),job:col(h=>h.includes('직군')),title:col(h=>h.includes('직책')),
     grade:col(h=>h==='현직급'),hire:col(h=>h.includes('입사')),gdate:col(h=>h.includes('발령')),period:col(h=>h.includes('기간')),adj:col(h=>h.startsWith('조정')),newbie:col(h=>h.includes('신입')),career:col(h=>h.includes('경력인정')||h==='경력'),salary:col(h=>h.includes('연봉')&&!h.includes('분류')&&!h.includes('기준')),
-    eval:col(h=>h.includes('인사평가')||h==='평가'),role:col(h=>h.includes('역할')),final:col(h=>h.includes('최종')),step:col(h=>h.includes('2차')),yrsM:col(h=>h.startsWith('년차')),special:col(h=>h.includes('특이')&&!h.startsWith('2차')),special2:col(h=>h.startsWith('2차특이')),ov:[1,2,3,4].map(n=>H.findIndex(h=>h===`(${n})수기`))};
+    eval:col(h=>h.includes('인사평가')||h==='평가'),role:col(h=>h.includes('역할')),final:col(h=>h.includes('최종')),step:col(h=>h.includes('2차')),yrsM:col(h=>h.startsWith('년차')),special:col(h=>h.includes('특이')&&!h.startsWith('2차')),special2:col(h=>h.startsWith('2차특이')),peak:col(h=>h.includes('임금피크')),ov:[1,2,3,4].map(n=>H.findIndex(h=>h===`(${n})수기`))};
   const ds=v=>v instanceof Date?dateStr(v):String(v||'').trim().replace(/\./g,'-').replace(/-$/,'');const g=(r,k)=>C[k]>=0?r[C[k]]:'';
   const roles=S.crit.roles.map(x=>x[0]);const roleOf=v=>{const s=String(v||'').replace(/\s/g,'');return roles.find(x=>x.replace(/\s/g,'')===s)||'';};
   const up=v=>String(v||'').trim().toUpperCase();
   const P=A.slice(hi+1).filter(r=>String(g(r,'name')).trim()).map(r=>({id:String(g(r,'id')).trim(),name:String(g(r,'name')).trim(),birth:normBirth(g(r,'birth')),age:num(g(r,'age'))??'',dept:String(g(r,'dept')).trim(),job:String(g(r,'job')).trim(),
     title:String(g(r,'title')).trim(),grade:up(g(r,'grade')),hire:ds(g(r,'hire')),gdate:ds(g(r,'gdate')),period:g(r,'gdate')?'':String(g(r,'period')).trim(),adj:num(g(r,'adj'))??'',yrsM:num(g(r,'yrsM'))?Math.round(num(g(r,'yrsM'))):'',newbie:/^(신입|y|yes|o|1|true)$/i.test(String(g(r,'newbie')).trim()),career:num(g(r,'career'))??'',salary:num(g(r,'salary'))??'',
-    eval:EVALS.includes(up(g(r,'eval')))?up(g(r,'eval')):'',role:roleOf(g(r,'role')),final:/^G[1-4]$/.test(up(g(r,'final')))?up(g(r,'final')):'',finalAuto:false,step:num(g(r,'step'))?Math.round(num(g(r,'step'))):'',special:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special')).trim()),special2:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special2')).trim()),...(()=>{const o=C.ov.map(ci=>{const v=ci>=0?up(r[ci]):'';return /^G[1-4]$/.test(v)?v:'';});return o.some(Boolean)?{ov:o}:{};})()}));
+    eval:EVALS.includes(up(g(r,'eval')))?up(g(r,'eval')):'',role:roleOf(g(r,'role')),final:/^G[1-4]$/.test(up(g(r,'final')))?up(g(r,'final')):'',finalAuto:false,step:num(g(r,'step'))?Math.round(num(g(r,'step'))):'',special:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special')).trim()),special2:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special2')).trim()),peak:/대상|피크|^o$|^v$|^y|^1$|true/i.test(String(g(r,'peak')).trim()),...(()=>{const o=C.ov.map(ci=>{const v=ci>=0?up(r[ci]):'';return /^G[1-4]$/.test(v)?v:'';});return o.some(Boolean)?{ov:o}:{};})()}));
   if(!P.length)throw new Error('불러올 인원이 없습니다.');
   if(addOnly){ // 인원 추가 : 기존 인원 · 분류 기준 유지, 사번(없으면 이름)이 겹치는 사람은 건너뜀
     const key=p=>String(p.id||'').trim()?'#'+String(p.id).trim():'@'+p.name;const have=new Set(S.people.filter(p=>String(p.name||'').trim()).map(key));
