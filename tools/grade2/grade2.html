@@ -53,7 +53,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .srcbadge.real{background:var(--ok-soft);color:var(--ok)}
 .syncbadge{font-size:12px;padding:3px 10px;border-radius:999px;font-weight:700;border:1px solid var(--line-2);background:var(--surface);cursor:pointer}
 .syncbadge.idle{border-color:var(--navy);color:var(--navy)} .syncbadge.live{background:var(--ok-soft);color:var(--ok);border-color:transparent;cursor:default} .syncbadge.warn{background:var(--care-soft);color:var(--care);border-color:transparent}
-body.ro #view-payband input,body.ro #view-payband select,body.ro #view-payband textarea{pointer-events:none;opacity:.75} body.ro label[for=file-xlsx],body.ro label[for=file-xlsx-add],body.ro #btn-reset{display:none}
+body.ro #view-payband input,body.ro #view-payband select,body.ro #view-payband textarea{pointer-events:none;opacity:.75} body.ro label[for=file-xlsx],body.ro label[for=file-xlsx-add],body.ro #btn-del,body.ro #btn-reset{display:none}
 main{padding-block:18px 48px}
 h1{font-size:20px;margin:0 0 4px;letter-spacing:-.02em;text-wrap:balance}
 h2{font-size:15px;margin:0 0 8px;letter-spacing:-.01em}
@@ -501,6 +501,7 @@ td.gv.same{color:var(--accent)!important;font-weight:800} td.gv.diff{color:var(-
     <input id="file-xlsx" type="file" accept=".xlsx,.xlsm,.xls" hidden>
     <label class="btn" for="file-xlsx-add" title="지금 인원 · 분류 기준은 그대로 두고, 엑셀의 인원 중 사번이 없는 사람만 추가합니다">➕ 인원 추가</label>
     <input id="file-xlsx-add" type="file" accept=".xlsx,.xlsm,.xls" hidden>
+    <button id="btn-del" type="button" title="인원을 골라 삭제합니다 (사번 · 이름 붙여넣기로 한 번에 선택 가능)">➖ 인원 삭제</button>
     <button id="btn-reset" type="button">예시로 초기화</button>
   </div>
 </div></header>
@@ -983,7 +984,7 @@ function sheetInfo(){
   tb.addEventListener('change',e=>{const el=e.target,tr=el.closest('tr');if(!tr||!el.dataset.f)return;const p=S.people[+tr.dataset.i];const k=el.dataset.f;
     if(el.dataset.won!==undefined){const n=num(el.value);p[k]=n==null?'':n;el.value=n==null?'':fW(n);}
     else p[k]=(el.type==='number')?(el.value===''?'':+el.value):el.value;if(k==='final')p.finalAuto=false;if(k==='birth')applyBirthAges();save();refreshInfo();});
-  tb.addEventListener('click',e=>{const go=e.target.closest('[data-go]');if(go){jumpToLife(S.people[+go.dataset.go]);return;}const d=e.target.closest('[data-del]');if(!d)return;S.people.splice(+d.dataset.del,1);save();sheetInfo();});
+  tb.addEventListener('click',e=>{const go=e.target.closest('[data-go]');if(go){jumpToLife(S.people[+go.dataset.go]);return;}const d=e.target.closest('[data-del]');if(!d)return;{const q=S.people[+d.dataset.del];if(q&&String(q.name||'').trim()&&!confirm(`${q.name}${q.id?' ('+q.id+')':''} 님을 삭제할까요?`))return;}S.people.splice(+d.dataset.del,1);save();sheetInfo();});
   body.querySelector('#fill-single').onclick=()=>{let n=0;S.people.forEach(p=>{if(p.final)return;const k=classify(num(p.salary),S.crit);
       const g=singleGrade(k);if(g){p.final=g;p.finalAuto=true;n++;}});save();sheetInfo();toast(n?`${n}명의 최종 직급을 자동으로 채웠습니다. 중첩 인원은 직접 고르세요.`:'새로 채울 단일 직급 인원이 없습니다.');};
   body.querySelector('#clear-single').onclick=()=>{let n=0;S.people.forEach(p=>{if(!p.final)return;
@@ -1669,7 +1670,7 @@ function sheetInfoN(){
     else if(k==='yrsM'){const d=parseInt(String(el.value).replace(/[^0-9]/g,''),10);p.yrsM=d>=0&&String(el.value).trim()!==''?d:'';el.value=p.yrsM!==''?p.yrsM+'년차':'';}
     else if(el.type==='checkbox'){p[k]=el.checked;const td=el.closest('td');td.dataset.v=el.checked?1:0;td.dataset.ft=el.checked?'신입':'경력';}
     else p[k]=(el.type==='number')?(el.value===''?'':+el.value):el.value;if(k==='gdate')p.period='';if(k==='birth')applyBirthAges();save();if(k==='grade'||k==='role'){const y=window.scrollY;sheetInfoN();window.scrollTo(0,y);return;}refreshInfoN();if(['career','adj','hire','newbie'].includes(k)&&num(p.yrsM)!=null)toast(`${p.name}은(는) 년차(수기) ${num(p.yrsM)}년차가 입력되어 있어 년차가 바뀌지 않습니다. 자동 계산 ${autoYears(p)??'-'}년차를 쓰려면 년차(수기) 칸을 비우세요.`);});
-  tb.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;S.people.splice(+d.dataset.del,1);save();sheetInfoN();});
+  tb.addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;{const q=S.people[+d.dataset.del];if(q&&String(q.name||'').trim()&&!confirm(`${q.name}${q.id?' ('+q.id+')':''} 님을 삭제할까요?`))return;}S.people.splice(+d.dataset.del,1);save();sheetInfoN();});
   body.querySelector('#add-row').onclick=()=>{S.people.push({id:'',name:'',birth:'',age:'',dept:'',job:'',title:'',grade:'',hire:'',gdate:'',period:'',adj:'',newbie:false,career:'',salary:'',eval:'',role:'',final:''});save();delete SORTST.info;sheetInfoN();};
   body.querySelector('#dl-info').onclick=()=>saveBook(infoBook(),`직급분류_기본정보_${stamp()}.xlsx`);
   body.querySelector('#dl-tpl').onclick=()=>saveBook(tplBook(),'직급분류_업로드양식.xlsx');
@@ -2931,6 +2932,28 @@ function importWorkbookOld(wb,fname){
   S.people=people;S.crit=c;S.source='file';S.sourceName=fname;S.sel='';S.an.rate=+(c.rate*100).toFixed(2);S.an.gRates=[S.an.rate,S.an.rate,S.an.rate,S.an.rate];save();route();
   toast(`${fname}: ${people.length}명과 분류 기준을 불러왔습니다.`);
 }
+// 인원 삭제 : 목록에서 체크 또는 사번 · 이름 붙여넣기로 선택 → 확인 후 삭제
+document.getElementById('btn-del').onclick=()=>{const box=document.getElementById('dlg-box'),dlg=document.getElementById('dlg');
+  const L=S.people.map((p,i)=>({p,i})).filter(x=>String(x.p.name||'').trim());const sel=new Set();
+  box.innerHTML=`<div class="hd"><h2 style="margin:0">인원 삭제</h2><button type="button" id="dlg-close">닫기</button></div>
+  <p class="sub" style="margin:4px 0 8px">삭제할 인원을 체크하세요. 엑셀에서 사번 또는 이름 열을 복사해 붙여넣으면 한 번에 선택됩니다. 분류 기준은 그대로입니다.</p>
+  <div class="bar" style="gap:6px;align-items:stretch"><textarea id="del-ta" rows="3" style="flex:1;min-height:56px" placeholder="사번 또는 이름 (한 줄에 한 명, 엑셀 열 복사 붙여넣기)"></textarea><button type="button" id="del-pick">붙여넣은 인원 선택</button></div>
+  <div class="bar" style="margin:8px 0 4px;gap:6px"><input id="del-q" type="search" placeholder="이름 · 사번 · 부서 검색" style="flex:1"><button type="button" id="del-none">선택 해제</button></div>
+  <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px"><table style="width:100%"><thead><tr><th style="width:36px"></th><th>사번</th><th>이름</th><th>부서</th><th>직책</th><th>현직급</th></tr></thead><tbody id="del-tb"></tbody></table></div>
+  <p class="note" id="del-msg" style="margin:6px 0 0"></p>
+  <div class="bar" style="margin-top:8px"><span class="grow"></span><button type="button" id="del-cancel">취소</button><button type="button" class="primary" id="del-ok" style="background:var(--crit,#c00);border-color:var(--crit,#c00)">삭제</button></div>`;
+  const tb=box.querySelector('#del-tb'),q=box.querySelector('#del-q'),ok=box.querySelector('#del-ok'),msg=box.querySelector('#del-msg');
+  const draw=()=>{const k=q.value.replace(/\s/g,'');tb.innerHTML=L.filter(x=>!k||[x.p.id,x.p.name,x.p.dept].some(v=>String(v||'').replace(/\s/g,'').includes(k))).map(x=>`<tr${sel.has(x.i)?' style="background:#fde2e1"':''}><td><input type="checkbox" data-di="${x.i}" ${sel.has(x.i)?'checked':''}></td><td>${esc(x.p.id)}</td><td><b>${esc(x.p.name)}</b></td><td class="l">${esc(x.p.dept)}</td><td>${esc(x.p.title)}</td><td>${esc(x.p.grade)}</td></tr>`).join('');
+    ok.textContent=`${sel.size}명 삭제`;ok.disabled=!sel.size;};
+  tb.onchange=e=>{const c=e.target.closest('[data-di]');if(!c)return;c.checked?sel.add(+c.dataset.di):sel.delete(+c.dataset.di);draw();};
+  q.oninput=draw;box.querySelector('#del-none').onclick=()=>{sel.clear();msg.textContent='';draw();};
+  box.querySelector('#del-pick').onclick=()=>{const keys=box.querySelector('#del-ta').value.split(/[\r\n\t,]+/).map(x=>x.replace(/\(.*?\)|\s/g,'')).filter(Boolean);let hit=0;const miss=[],multi=[];
+    keys.forEach(k=>{const m=L.filter(x=>String(x.p.id||'').trim()===k||String(x.p.name||'').replace(/\(.*?\)|\s/g,'')===k);if(!m.length)miss.push(k);else{if(m.length>1&&!m.some(x=>String(x.p.id).trim()===k))multi.push(k);m.forEach(x=>{if(!sel.has(x.i)){sel.add(x.i);hit++;}});}});
+    msg.textContent=`${hit}명 선택${miss.length?` · 찾지 못함 ${miss.length}명: ${miss.slice(0,10).join(', ')}${miss.length>10?' …':''}`:''}${multi.length?` · 동명이인 모두 선택됨: ${multi.join(', ')} (확인 필요)`:''}`;draw();};
+  const close=()=>dlg.hidden=true;box.querySelector('#dlg-close').onclick=close;box.querySelector('#del-cancel').onclick=close;
+  ok.onclick=()=>{if(!sel.size)return;const names=[...sel].map(i=>S.people[i].name);if(!confirm(`${sel.size}명을 삭제합니다.\n${names.slice(0,15).join(', ')}${names.length>15?' 외 '+(names.length-15)+'명':''}\n\n계속할까요?`))return;
+    S.people=S.people.filter((p,i)=>!sel.has(i));save();close();route();toast(`${sel.size}명을 삭제했습니다 (남은 인원 ${S.people.filter(p=>String(p.name||'').trim()).length}명) · 분류 기준은 그대로`);};
+  draw();dlg.hidden=false;q.focus();};
 document.getElementById('file-xlsx-add').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   if(typeof XLSX==='undefined'){toast('엑셀 해석 모듈을 불러오지 못했습니다.');return;}
   const rd=new FileReader();rd.onload=()=>{try{importWorkbook(XLSX.read(rd.result,{type:'array',cellDates:true}),f.name,true);}catch(err){toast(err.message);}e.target.value='';};rd.readAsArrayBuffer(f);});
@@ -2975,7 +2998,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=25;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=26;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
