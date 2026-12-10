@@ -53,7 +53,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .srcbadge.real{background:var(--ok-soft);color:var(--ok)}
 .syncbadge{font-size:12px;padding:3px 10px;border-radius:999px;font-weight:700;border:1px solid var(--line-2);background:var(--surface);cursor:pointer}
 .syncbadge.idle{border-color:var(--navy);color:var(--navy)} .syncbadge.live{background:var(--ok-soft);color:var(--ok);border-color:transparent;cursor:default} .syncbadge.warn{background:var(--care-soft);color:var(--care);border-color:transparent}
-body.ro #view-payband input,body.ro #view-payband select,body.ro #view-payband textarea{pointer-events:none;opacity:.75} body.ro label[for=file-xlsx],body.ro #btn-reset{display:none}
+body.ro #view-payband input,body.ro #view-payband select,body.ro #view-payband textarea{pointer-events:none;opacity:.75} body.ro label[for=file-xlsx],body.ro label[for=file-xlsx-add],body.ro #btn-reset{display:none}
 main{padding-block:18px 48px}
 h1{font-size:20px;margin:0 0 4px;letter-spacing:-.02em;text-wrap:balance}
 h2{font-size:15px;margin:0 0 8px;letter-spacing:-.01em}
@@ -499,6 +499,8 @@ td.gv.same{color:var(--accent)!important;font-weight:800} td.gv.diff{color:var(-
     <span id="srcbadge" class="srcbadge">예시 데이터</span>
     <label class="btn" for="file-xlsx" style="font-weight:600">엑셀 불러오기</label>
     <input id="file-xlsx" type="file" accept=".xlsx,.xlsm,.xls" hidden>
+    <label class="btn" for="file-xlsx-add" title="지금 인원 · 분류 기준은 그대로 두고, 엑셀의 인원 중 사번이 없는 사람만 추가합니다">➕ 인원 추가</label>
+    <input id="file-xlsx-add" type="file" accept=".xlsx,.xlsm,.xls" hidden>
     <button id="btn-reset" type="button">예시로 초기화</button>
   </div>
 </div></header>
@@ -1814,7 +1816,7 @@ function infoBook(){const wb=XLSX.utils.book_new();
   // 설정 전체 (다른 PC · 웹 사이트로 옮길 때 그대로 복원)
   const js=JSON.stringify({v:1,crit:S.crit,sample:S.sample||null});const parts=[];for(let i=0;i<js.length;i+=30000)parts.push([js.slice(i,i+30000)]);
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['직급 분류 설정 (수정하지 마세요 · 불러오기 시 분류 기준 복원)'],...parts]),'설정');return wb;}
-function importWorkbook(wb,fname){
+function importWorkbook(wb,fname,addOnly){
   const ws=wb.Sheets['기본정보']||wb.Sheets[wb.SheetNames[0]];const A=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
   const hi=A.slice(0,15).findIndex(r=>r.some(v=>String(v).replace(/\s/g,'')==='이름'));if(hi<0)throw new Error('「이름」 머리글을 찾지 못했습니다.');
   const H=A[hi].map(v=>String(v).replace(/\s/g,''));const col=f=>H.findIndex(f);
@@ -1828,6 +1830,13 @@ function importWorkbook(wb,fname){
     title:String(g(r,'title')).trim(),grade:up(g(r,'grade')),hire:ds(g(r,'hire')),gdate:ds(g(r,'gdate')),period:g(r,'gdate')?'':String(g(r,'period')).trim(),adj:num(g(r,'adj'))??'',yrsM:num(g(r,'yrsM'))?Math.round(num(g(r,'yrsM'))):'',newbie:/^(신입|y|yes|o|1|true)$/i.test(String(g(r,'newbie')).trim()),career:num(g(r,'career'))??'',salary:num(g(r,'salary'))??'',
     eval:EVALS.includes(up(g(r,'eval')))?up(g(r,'eval')):'',role:roleOf(g(r,'role')),final:/^G[1-4]$/.test(up(g(r,'final')))?up(g(r,'final')):'',finalAuto:false,step:num(g(r,'step'))?Math.round(num(g(r,'step'))):'',special:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special')).trim()),special2:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special2')).trim()),...(()=>{const o=C.ov.map(ci=>{const v=ci>=0?up(r[ci]):'';return /^G[1-4]$/.test(v)?v:'';});return o.some(Boolean)?{ov:o}:{};})()}));
   if(!P.length)throw new Error('불러올 인원이 없습니다.');
+  if(addOnly){ // 인원 추가 : 기존 인원 · 분류 기준 유지, 사번(없으면 이름)이 겹치는 사람은 건너뜀
+    const key=p=>String(p.id||'').trim()?'#'+String(p.id).trim():'@'+p.name;const have=new Set(S.people.filter(p=>String(p.name||'').trim()).map(key));
+    const add=[],dup=[];P.forEach(p=>{if(have.has(key(p)))dup.push(p.name);else{have.add(key(p));add.push(p);}});
+    if(!add.length){toast(`추가할 인원이 없습니다. 엑셀 ${P.length}명 모두 이미 있는 사번입니다.`);return;}
+    if(S.source==='demo'){S.people=[];S.source='file';S.sourceName=fname;}
+    S.people=S.people.concat(add);if(typeof ensureUids==='function')ensureUids();
+    save();route();toast(`${add.length}명을 추가했습니다 (전체 ${S.people.filter(p=>String(p.name||'').trim()).length}명)${dup.length?` · 이미 있는 사번 ${dup.length}명은 건너뜀`:''} · 분류 기준은 그대로`);if(typeof syncBadge==='function')syncBadge();return;}
   const cr=importCrit(wb);
   S.people=P;S.source='file';S.sourceName=fname;S.sel='';
   const shareNow=typeof SYNC!=='undefined'&&SYNC.on&&!SYNC.ro;if(shareNow&&!SYNC.ready){ensureUids();SYNC.ready=true;SYNC.remote=Object.assign({},SYNC.remote);SYNC.crit=null;SYNC.sample=null;}
@@ -2922,6 +2931,9 @@ function importWorkbookOld(wb,fname){
   S.people=people;S.crit=c;S.source='file';S.sourceName=fname;S.sel='';S.an.rate=+(c.rate*100).toFixed(2);S.an.gRates=[S.an.rate,S.an.rate,S.an.rate,S.an.rate];save();route();
   toast(`${fname}: ${people.length}명과 분류 기준을 불러왔습니다.`);
 }
+document.getElementById('file-xlsx-add').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
+  if(typeof XLSX==='undefined'){toast('엑셀 해석 모듈을 불러오지 못했습니다.');return;}
+  const rd=new FileReader();rd.onload=()=>{try{importWorkbook(XLSX.read(rd.result,{type:'array',cellDates:true}),f.name,true);}catch(err){toast(err.message);}e.target.value='';};rd.readAsArrayBuffer(f);});
 document.getElementById('file-xlsx').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   if(typeof XLSX==='undefined'){toast('엑셀 해석 모듈을 불러오지 못했습니다. 「붙여넣기」를 쓰세요.');return;}
   const rd=new FileReader();rd.onload=()=>{try{importWorkbook(XLSX.read(rd.result,{type:'array',cellDates:true}),f.name);}catch(err){toast(err.message);}e.target.value='';};rd.readAsArrayBuffer(f);});
@@ -2963,7 +2975,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=24;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=25;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
