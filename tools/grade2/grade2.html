@@ -1246,13 +1246,14 @@ function gstartRange(c,g){const gs=c.gstart,st=g===1?['G1',0]:gs[g-2],nx=g<4?gs[
 function g2calc(p,c,k){
   const yrs=careerYears(p,c);const role=p.role||autoRole(p,c);const cg=chgGrade(p,c);const sg=salGrade(num(p.salary),c,cg);
   const auto=[cg,yearGrade(yrs,c),p.role?roleGrade(p.role,c):gN((c.roleMap||c.gmap)[p.grade]),sg.g];
-  if(p.peak)auto[3]=null; // 임금피크제 : 연봉 영향 제외
-  const ov=[0,1,2,3].map(i=>gN((p.ov||[])[i]));if(p.peak)ov[3]=null;const v=auto.map((x,i)=>ov[i]!=null?ov[i]:x);
+  const exM=(p.ov||[])[3]==='EX',exS=!!p.peak||exM; // (4) 연봉 적용 제외 : 임금피크제 자동 · 수기 선택
+  if(exS)auto[3]=null;
+  const ov=[0,1,2,3].map(i=>gN((p.ov||[])[i]));const v=auto.map((x,i)=>ov[i]!=null?ov[i]:x);
   let sw=0,ss=0;v.forEach((x,i)=>{const w=+c.w[i]||0;if(x!=null&&w>0){sw+=w;ss+=w*x;}});
   const score=sw?ss/sw:null;const cu=compCuts(c);const comp=score==null?null:score>=cu[2]-1e-9?4:score>=cu[1]-1e-9?3:score>=cu[0]-1e-9?2:1;
   const hit=i=>{const x=v[i];if(x==null||comp==null)return false;return Math.round(x)===comp;};
   const avail=v.filter(x=>x!=null).length;const agree=[0,1,2,3].filter(hit).length;
-  return{yrs,v,score,comp,agree,avail,hit,auto,ov,role,roleAuto:!p.role&&!!role,salT:p.peak?'임금피크 (제외)':sg.t,salOut:p.peak?null:sg.out,salOutT:p.peak?false:sg.outT,peak:!!p.peak};}
+  return{yrs,v,score,comp,agree,avail,hit,auto,ov,role,roleAuto:!p.role&&!!role,salT:exM?'연봉 제외':p.peak?'피크 제외':sg.t,salOut:exS&&ov[3]==null?null:sg.out,salOutT:exS&&ov[3]==null?false:sg.outT,peak:!!p.peak,exM,exS};}
 
 // 최종 확정 칸 색: 수기 직급 밴드 밖 = 빨강 / 종합 등급과 다름 = 주황 / 같음 = 초록
 function finCls(r,c){const p=r.p;if(!p.final)return'';const f=gN(p.final);if(!inBand(r.sal,f,c))return'c-bad';return r.comp&&f!==r.comp?'c-warn':'c-fin';}
@@ -1265,9 +1266,10 @@ function refCell(r,c,tab){const s=refSc(r,c,tab);if(!s)return'<td class="num ref
   return`<td class="num ref" data-v="${s.final}" title="${esc(s.path)}">${fW(s.final)}<small class="band-rng" style="display:block;${atCap?'color:var(--crit);font-weight:700':''}">G${s.finalG} ${atCap?'상한 Cap':'상한 미도달'}</small></td>`;}
 // 기준별 분류직급 칸: 기준값(자동) 또는 수기 G1~G4 선택, 수기 변경은 빨간색
 function autoTxt(G,i){const x=G.auto[i];if(i===3)return G.salT;if(x==null)return i===2?'미입력':'-';return'G'+x+(i===2&&G.roleAuto?' (자동)':'');}
-function ocell(r,i,c){const p=r.p,G=r.G2;const o=G.ov[i];const out=i===3&&G.salOutT;
-  return`<td class="cm ${i===0?'cm-l':i===3?'cm-r':''} gv ${G.v[i]==null?'na':G.hit(i)?'same':'diff'} ${i===0?'ev1':''} ${out?'band-out':''} ${o!=null?'ovr':''}" data-v="${G.v[i]??''}" data-ft="${o!=null?'G'+o+' (수기)':esc(autoTxt(G,i))}" title="${o!=null?`수기 변경 (기준값 ${esc(autoTxt(G,i))})`:out?`현 연봉이 (1) 변경 직급 ${gTxt(G.auto[0])} 밴드 밖`:''}">
-    <select class="gsel ${o!=null?'ov':''}" data-ovk="${esc(pkey(p))}" data-ovi="${i}" aria-label="${CRIT_N[i]} 수기 변경"><option value="">${esc(autoTxt(G,i))}</option>${['G4','G3','G2','G1'].map(g=>`<option value="${g}" ${o!=null&&'G'+o===g?'selected':''}>${g} 수기</option>`).join('')}</select></td>`;}
+function ocell(r,i,c){const p=r.p,G=r.G2;const o=G.ov[i];const out=i===3&&G.salOutT;const ex=i===3&&G.exM;const man=o!=null||ex;
+  const autoT=ex?salGrade(num(p.salary),c,G.auto[0]).t:autoTxt(G,i);
+  return`<td class="cm ${i===0?'cm-l':i===3?'cm-r':''} gv ${G.v[i]==null?'na':G.hit(i)?'same':'diff'} ${i===0?'ev1':''} ${out?'band-out':''} ${man?'ovr':''}" data-v="${G.v[i]??''}" data-ft="${ex?'연봉 적용 제외 (수기)':o!=null?'G'+o+' (수기)':esc(autoTxt(G,i))}" title="${ex?`연봉 적용 제외 (수기) · 종합 점수는 나머지 기준으로 계산`:o!=null?`수기 변경 (기준값 ${esc(autoT)})`:i===3&&p.peak?'임금피크제 대상 → 연봉 적용 제외 (자동)':out?`현 연봉이 (1) 변경 직급 ${gTxt(G.auto[0])} 밴드 밖`:''}">
+    <select class="gsel ${man?'ov':''}" data-ovk="${esc(pkey(p))}" data-ovi="${i}" aria-label="${CRIT_N[i]} 수기 변경"><option value="">${esc(autoT)}</option>${['G4','G3','G2','G1'].map(g=>`<option value="${g}" ${o!=null&&'G'+o===g?'selected':''}>${g} 수기</option>`).join('')}${i===3&&!p.peak?`<option value="EX" ${ex?'selected':''}>연봉 제외</option>`:''}</select></td>`;}
 // (5) 종합 점수 → 등급 구간 (G2·G3·G4 시작 점수, 오름차순 보정)
 function compCuts(c){const d=[1.5,2.5,3.5];const x=(c.cuts||d).map((v,i)=>{const n=num(v);return n==null?d[i]:n;});return[Math.max(1,x[0]),Math.max(x[0],x[1]),Math.max(x[1],Math.min(4,x[2]))];}
 // 종합 점수 표시 : 소수점 1자리. 시작 점수에 둘째 자리가 있으면(예: 3.51) '3.5 초과'로 표시
@@ -1701,11 +1703,11 @@ function sheetClassN(){
   const {c,rows,tab}=computeAll();const body=document.getElementById('sheet-body');const N=rows.length;
   const byComp=g=>rows.filter(r=>r.comp===g).length;const byApp=g=>rows.filter(r=>r.app===g).length;const ag=n=>rows.filter(r=>r.G2.agree===n&&r.G2.avail).length;
   const fin=rows.filter(r=>r.fin).length;const W=c.w.reduce((a,b)=>a+(+b||0),0);
-  const ovN=rows.filter(r=>r.G2.ov.some(x=>x!=null)).length;const outT=rows.filter(r=>r.G2.salOutT).length,outF=rows.filter(r=>r.fin&&!inBand(r.sal,r.fin,c)).length;
+  const ovN=rows.filter(r=>r.G2.ov.some(x=>x!=null)||r.G2.exM).length;const outT=rows.filter(r=>r.G2.salOutT).length,outF=rows.filter(r=>r.fin&&!inBand(r.sal,r.fin,c)).length;
   const mx={};GRADE6_DESC.forEach(g=>{mx[g]={};[4,3,2,1].forEach(x=>mx[g][x]=0);});rows.forEach(r=>{if(mx[r.p.grade]&&r.comp)mx[r.p.grade][r.comp]++;});
   const spN=rows.filter(r=>r.p.special).length;
   body.innerHTML=`
-  <div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">개인별 1차 분류 (${N}명)</h2><span class="sub">기준 수기 변경 <b style="color:var(--crit)">${ovN}</b>명 · 특이사항 체크 <b id="sp-count">${spN}</b>명 → 보고용</span><button id="clear-ov" type="button">수기 변경 전체 해제</button>
+  <div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">개인별 1차 분류 (${N}명)</h2><span class="sub">기준 수기 변경 <b style="color:var(--crit)">${ovN}</b>명 · (4) 연봉 적용 제외 <b>${rows.filter(r=>r.G2.exS&&r.G2.ov[3]==null).length}</b>명 (임금피크 ${rows.filter(r=>r.p.peak&&r.G2.ov[3]==null).length} · 수기 ${rows.filter(r=>r.G2.exM).length}) · 특이사항 체크 <b id="sp-count">${spN}</b>명 → 보고용</span><button id="clear-ov" type="button">수기 변경 전체 해제</button>
     ${searchBoxHTML('class')}<button id="fill4" type="button">4개 일치 인원 자동 확정</button><button id="clear4" type="button">자동 확정 해제</button><button id="dl-class" type="button" class="primary">엑셀 다운로드</button></div>
     <div class="scroll"><table id="class-tbl" class="rno-t g2-cls"><thead>
      <tr><th colspan="12" class="g-base">기본정보</th><th colspan="4" class="g-ev g-cm">기준별 분류직급</th><th class="g-ref">참고사항</th><th colspan="3" class="g-sum">(5) 종합</th><th colspan="3" class="g-base">최종</th></tr>
@@ -1840,7 +1842,7 @@ function importWorkbook(wb,fname,addOnly){
   const up=v=>String(v||'').trim().toUpperCase();
   const P=A.slice(hi+1).filter(r=>String(g(r,'name')).trim()).map(r=>({id:String(g(r,'id')).trim(),name:String(g(r,'name')).trim(),birth:normBirth(g(r,'birth')),age:num(g(r,'age'))??'',dept:String(g(r,'dept')).trim(),job:String(g(r,'job')).trim(),
     title:String(g(r,'title')).trim(),grade:up(g(r,'grade')),hire:ds(g(r,'hire')),gdate:ds(g(r,'gdate')),period:g(r,'gdate')?'':String(g(r,'period')).trim(),adj:num(g(r,'adj'))??'',yrsM:num(g(r,'yrsM'))?Math.round(num(g(r,'yrsM'))):'',newbie:/^(신입|y|yes|o|1|true)$/i.test(String(g(r,'newbie')).trim()),career:num(g(r,'career'))??'',salary:num(g(r,'salary'))??'',
-    eval:EVALS.includes(up(g(r,'eval')))?up(g(r,'eval')):'',role:roleOf(g(r,'role')),final:/^G[1-4]$/.test(up(g(r,'final')))?up(g(r,'final')):'',finalAuto:false,step:num(g(r,'step'))?Math.round(num(g(r,'step'))):'',special:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special')).trim()),special2:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special2')).trim()),peak:/대상|피크|^o$|^v$|^y|^1$|true/i.test(String(g(r,'peak')).trim()),...(()=>{const o=C.ov.map(ci=>{const v=ci>=0?up(r[ci]):'';return /^G[1-4]$/.test(v)?v:'';});return o.some(Boolean)?{ov:o}:{};})()}));
+    eval:EVALS.includes(up(g(r,'eval')))?up(g(r,'eval')):'',role:roleOf(g(r,'role')),final:/^G[1-4]$/.test(up(g(r,'final')))?up(g(r,'final')):'',finalAuto:false,step:num(g(r,'step'))?Math.round(num(g(r,'step'))):'',special:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special')).trim()),special2:/특이|^o$|^y|^1$|true/i.test(String(g(r,'special2')).trim()),peak:/대상|피크|^o$|^v$|^y|^1$|true/i.test(String(g(r,'peak')).trim()),...(()=>{const o=C.ov.map((ci,k)=>{const v=ci>=0?up(r[ci]):'';return /^G[1-4]$/.test(v)?v:(k===3&&/^(EX|제외|연봉적용제외|연봉 적용 제외)$/.test(v))?'EX':'';});return o.some(Boolean)?{ov:o}:{};})()}));
   if(!P.length)throw new Error('불러올 인원이 없습니다.');
   if(addOnly){ // 인원 추가 : 기존 인원 · 분류 기준 유지, 사번(없으면 이름)이 겹치는 사람은 건너뜀
     const key=p=>String(p.id||'').trim()?'#'+String(p.id).trim():'@'+p.name;const have=new Set(S.people.filter(p=>String(p.name||'').trim()).map(key));
@@ -3009,7 +3011,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=29;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=30;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
