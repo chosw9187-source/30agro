@@ -670,10 +670,13 @@ const isBirthLike=v=>v instanceof Date||(typeof v==='number'&&v>10000)||/^\d{6}$
 // 나이 = 나이 기준연도(기본정보 ④, 기본 2026) − 출생연도. 생일 지남과 무관 (예: 1986-12-31생 40세, 1987-09-22생 39세)
 const ageYear=c=>+c.ageYear||TODAY.getFullYear();
 function applyBirthAges(){const ry=ageYear(S.crit);S.people.forEach(p=>{const b=normBirth(p.birth);if(b){p.birth=b;p.age=ry-(+b.slice(0,4));}});}
+// S직군(S1~S4) : 분류 기준 없이 원직급 · 년차 그대로 (1차 · 2차 분류 제외, 최종 직급에만 표시)
+const SGR=['S1','S2','S3','S4'];const isSJob=p=>SGR.includes(String(p.grade||'').trim().toUpperCase());
+const sPeople=()=>S.people.filter(p=>String(p.name||'').trim()&&isSJob(p));
 function computeAll(){
   applyBirthAges();
   const c=S.crit,tab=stdTable(c);
-  const rows=S.people.filter(p=>String(p.name||'').trim()!=='').map(p=>{
+  const rows=S.people.filter(p=>String(p.name||'').trim()!==''&&!isSJob(p)).map(p=>{
     const sal=num(p.salary);const k=classify(sal,c);
     const g1=k===''?null:k==='밴드 미달'?1:k==='밴드 초과'?4:+k[1];
     const g2=k.includes(',')?+k[5]:null;
@@ -964,7 +967,7 @@ function sheetInfo(){
     if(t==='auto')return`<td class="auto" data-auto="${k}"></td>`;
     if(t==='final')return`<td class="fin" data-fin><div class="finwrap"><div class="finbox"><select data-f="final" aria-label="최종 분류 직급"><option value="">미확정</option>${['G1','G2','G3','G4'].map(g=>`<option ${p.final===g?'selected':''}>${g}</option>`).join('')}</select><span class="fintag">확정</span></div><button type="button" class="go-sim" data-go="${i}" title="생애연봉 시뮬레이션에서 보기" aria-label="${esc(p.name)} 생애연봉 시뮬레이션 보기">▶ 시뮬</button></div></td>`;
     if(t==='eval')return`<td class="in"><select data-f="eval" aria-label="인사평가"><option value="">미입력</option>${EVALS.map(e=>`<option ${p.eval===e?'selected':''}>${e}</option>`).join('')}</select></td>`;
-    if(t==='grade')return`<td class="in"><select data-f="${k}"><option value=""></option>${GRADE6.map(g=>`<option ${p[k]===g?'selected':''}>${g}</option>`).join('')}</select></td>`;
+    if(t==='grade')return`<td class="in"><select data-f="${k}"><option value=""></option>${GRADE6.concat(SGR).map(g=>`<option ${p[k]===g?'selected':''}>${g}</option>`).join('')}</select></td>`;
     if(t==='date')return`<td class="in"><input type="date" data-f="${k}" value="${esc(dateStr(p[k]))}"></td>`;
     if(t==='won')return`<td class="in"><input type="text" inputmode="numeric" data-f="${k}" data-won value="${num(p[k])==null?'':fW(num(p[k]))}" style="text-align:right"></td>`;
     const val=k==='period'?(p.period||''):p[k];
@@ -1356,7 +1359,7 @@ function sheet2ClassN(){
 
 /* ---- 최종 직급 ---- */
 function sheetFinalN(){
-  const {c,rows}=computeAll();const body=document.getElementById('sheet-body');const N=rows.length;
+  const {c,rows}=computeAll();const body=document.getElementById('sheet-body');const N=rows.length;const SP=sPeople();
   const mx={};GRADE6_DESC.forEach(g=>{mx[g]={};[4,3,2,1].forEach(x=>mx[g][x]=0);});rows.forEach(r=>{if(mx[r.p.grade]&&r.app)mx[r.p.grade][r.app]++;});
   body.innerHTML=`<div class="g2-sum" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
    <div class="panel"><h2>이전 직급 → 최종 직급 <span class="sub">(단위: 명)</span></h2>
@@ -1369,14 +1372,18 @@ function sheetFinalN(){
      <tr><td class="l">1차 직급: 최종 확정 · 특이인원 판단</td><td>${rows.filter(r=>r.p.final).length}명</td></tr>
      <tr><td class="l">2차 년차: 자동 결정</td><td>${rows.filter(r=>!r.stepManual).length}명</td></tr>
      <tr><td class="l">2차 년차: 수기 확정</td><td>${rows.filter(r=>r.stepManual).length}명</td></tr></tbody></table></div></div>
-  <div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">최종 직급 (${N}명)</h2>${kfBarHTML('fin',rows,c)}${searchBoxHTML('fin')}<button id="fin-dl" type="button" class="primary">엑셀 다운로드</button></div>
+  <div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">최종 직급 (${N+SP.length}명${SP.length?` <span class="sub">G직군 ${N}명 · S직군 ${SP.length}명</span>`:''})</h2>${kfBarHTML('fin',rows,c)}${searchBoxHTML('fin')}<button id="fin-dl" type="button" class="primary">엑셀 다운로드</button></div>
     <div class="scroll"><table id="fin-tbl" class="rno-t g2-cls"><thead><tr><th data-nosort class="rno-h">No</th><th>사번</th><th>이름</th><th>부서</th><th>직책</th><th>이전 직급</th><th class="cs cs-l">최종 직급</th><th class="cs key-col">최종 직급·년차</th><th>최종 연봉(원)<br><span style="font-weight:400">= 현 연봉 · Min ~ Max</span></th><th data-nosort>Pay-band 위치</th><th>밴드 내<br>위치(%)</th><th>판정 · 비고</th></tr></thead><tbody>
     ${rows.map(r=>{const p=r.p,g=r.app;const fb=g&&r.step?T2(c,g,r.step):null;const note=[r.p.final?(r.p.special?'1차 특이인원 판단':'1차 최종 확정'):'',r.stepManual?'2차 수기 년차':'',r.p.special2?'2차 특이인원':''].filter(Boolean).join(' · ');
       return`<tr data-kf="${keyFlags(r,c).length?1:0}"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${GRADE6.indexOf(p.grade)}" data-ft="${esc(p.grade)}"><b>${esc(p.grade)}</b></td>
        <td class="cs cs-l ${gCls(g)}" data-v="${g??''}" data-ft="${gTxt(g)}"><b>${gTxt(g)}</b></td><td class="cs key-col ${keyFlags(r,c).length?'key-flag':''}" data-v="${(g||0)*100+(r.step||0)}" data-ft="${s2Label(r)}" title="${esc(keyFlags(r,c).join(' · '))}"><b>${s2Label(r)}</b>${kfWhy(keyFlags(r,c))}</td>
        <td class="num" data-v="${r.sal??''}" title="직급 년차 기준연봉 ${fW(fb)}원 (참고)">${fW(r.sal)}${bandRng(g,c)}</td>${pbCell(r.sal,g,c)}${pbJudge(r.sal,g,c,note)}</tr>`;}).join('')}
+    ${SP.map(p=>{const gr=String(p.grade).trim().toUpperCase(),y=careerYears(p,c),lb=`${gr}·${y==null?'-':y+'년차'}`,sal=num(p.salary);
+      return`<tr data-kf="0" class="s-row"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${10+SGR.indexOf(gr)}" data-ft="${gr}"><b>${gr}</b></td>
+       <td class="cs cs-l" data-v="${-1}" data-ft="${gr}"><b>${gr}</b></td><td class="cs key-col" data-v="${-100+(y||0)}" data-ft="${lb}"><b>${lb}</b></td>
+       <td class="num" data-v="${sal??''}">${fW(sal)}</td><td>-</td><td>-</td><td class="l">S직군 · 원직급 유지</td></tr>`;}).join('')}
     </tbody></table></div>
-    <p class="note">※ 최종 직급 = 1차 분류 종합 등급 (최종 확정 · 보고용 특이인원 판단 우선) / 최종 년차 = 2차 분류 결과 (수기 우선) / 최종 연봉 = 현 연봉 (Pay-band 위치 · 판정도 현 연봉 기준) / 모든 단계와 자동 연동</p></div>`;
+    <p class="note">※ S직군(S1~S4) = 분류 기준 없이 원직급 · 년차 그대로 (변경 직급 = 현직급, 1차 · 2차 분류 제외) / 최종 직급 = 1차 분류 종합 등급 (최종 확정 · 보고용 특이인원 판단 우선) / 최종 년차 = 2차 분류 결과 (수기 우선) / 최종 연봉 = 현 연봉 (Pay-band 위치 · 판정도 현 연봉 기준) / 모든 단계와 자동 연동</p></div>`;
   body.querySelector('#fin-dl').onclick=()=>saveBook(tableBook('fin-tbl','최종 직급'),`직급분류_최종직급_${stamp()}.xlsx`);
   const t=body.querySelector('#fin-tbl');sortable(t,'fin');bindKf(body,'fin',t);bindSearch(body,'fin',t);}
 
@@ -1529,6 +1536,7 @@ function renderPayband(){
   else if(st==='4')sheetFinalN();
   else if(st==='2')({s2class:sheet2ClassN,s2life:sheet2Life,s2detail:sheet2Detail}[key]||sheet2ClassN)();
   else({info:sheetInfoN,class:sheetClassN,life:sheetLife,detail:sheetDetail}[key]||sheetInfoN)();
+  {const ns=sPeople().length;const sb=document.getElementById('sheet-body');if(ns&&sb&&((st==='1'&&key==='class')||st==='2'||st==='r1'||st==='r2'))sb.insertAdjacentHTML('afterbegin',`<p class="note s-note" style="margin:10px 0 0">※ S직군 ${ns}명은 분류 대상에서 제외 (원직급 · 년차 그대로) → 최종 직급에서 확인</p>`);}
 }
 
 /* ---- 분류 기준 › 1차 분류 기준 ---- */
@@ -1646,7 +1654,7 @@ function sheetInfoN(){
     if(t==='auto')return`<td class="auto" data-auto="${k}"></td>`;
     if(t==='yrs')return`<td class="in yrs"><input type="text" inputmode="numeric" data-f="yrsM" value="${num(p.yrsM)!=null?num(p.yrsM)+'년차':''}" aria-label="${esc(p.name)} 년차 (비우면 자동)"></td>`;
     if(t==='check')return`<td class="in chk" data-v="${p[k]?1:0}" data-ft="${p[k]?'신입':'경력'}"><input type="checkbox" data-f="${k}" ${p[k]?'checked':''} aria-label="${esc(p.name)} 신입 여부"></td>`;
-    if(t==='grade')return`<td class="in"><select data-f="${k}"><option value=""></option>${GRADE6.map(g=>`<option ${p[k]===g?'selected':''}>${g}</option>`).join('')}</select></td>`;
+    if(t==='grade')return`<td class="in"><select data-f="${k}"><option value=""></option>${GRADE6.concat(SGR).map(g=>`<option ${p[k]===g?'selected':''}>${g}</option>`).join('')}</select></td>`;
     if(t==='eval')return`<td class="in"><select data-f="eval" aria-label="인사평가"><option value="">미입력</option>${EVALS.map(e=>`<option ${p.eval===e?'selected':''}>${e}</option>`).join('')}</select></td>`;
     if(t==='role'){const ar=autoRole(p,c);return`<td class="in ${p.role?'':'role-auto'}"><select data-f="role"><option value="">${ar?esc(ar):'미입력'}</option>${[...c.roles].reverse().map(r=>`<option ${p.role===r[0]?'selected':''}>${esc(r[0])}</option>`).join('')}</select></td>`;}
     if(t==='date')return`<td class="in"><input type="date" data-f="${k}" value="${esc(dateStr(p[k]))}"></td>`;
