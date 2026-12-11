@@ -10,6 +10,7 @@ import { POSITION_LABEL, EXECUTIVE_POSITIONS, type Position } from "@/lib/permis
 import { formatKSTDate, formatKSTDateTime } from "@/lib/format-kst";
 import {
   ApprovalToggle,
+  BulkApprovalButtons,
   PositionMappingPicker,
   TeamMappingPicker,
   ApplyBatchButton,
@@ -321,9 +322,19 @@ export default async function ErpBatchDetailPage({
         if (rows.length === 0) return null;
         return (
           <section key={status} className={`rounded-lg border p-4 ${STATUS_COLOR[status]}`}>
-            <h2 className="mb-3 font-medium">
-              {STATUS_LABEL[status]} ({rows.length})
-            </h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-medium">
+                {STATUS_LABEL[status]} ({rows.length})
+              </h2>
+              {actionableStatuses.has(status) && batch.status === "PENDING_REVIEW" && (
+                <BulkApprovalButtons
+                  batchId={batch.id}
+                  status={status as "NEW" | "CHANGED" | "TERMINATION"}
+                  total={rows.length}
+                  approvedCount={rows.filter((r) => r.approved).length}
+                />
+              )}
+            </div>
             <div className="flex flex-col gap-3">
               {rows.map((row) => {
                 const raw = row.rawData as RawErpRow;
@@ -369,7 +380,12 @@ export default async function ErpBatchDetailPage({
                     </div>
 
                     {actionableStatuses.has(status) && batch.status === "PENDING_REVIEW" && (
-                      <ApprovalToggle rowId={row.id} approved={row.approved} />
+                      // key에 승인값을 넣어야 전체 선택/해제 후 체크박스가 새 값으로 다시 그려진다
+                      <ApprovalToggle
+                        key={`${row.id}-${row.approved}`}
+                        rowId={row.id}
+                        approved={row.approved}
+                      />
                     )}
                   </div>
                 );

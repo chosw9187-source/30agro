@@ -158,6 +158,20 @@ export async function toggleRowApproval(rowId: string, approved: boolean) {
   revalidatePath(`/platform/data-upload/erp-import/${row.batchId}`);
 }
 
+export async function setRowsApproval(
+  batchId: string,
+  status: "NEW" | "CHANGED" | "TERMINATION",
+  approved: boolean
+) {
+  await requireRole("ADMIN");
+  if (!["NEW", "CHANGED", "TERMINATION"].includes(status)) return;
+  await prisma.erpImportRow.updateMany({
+    where: { batchId, status, batch: { status: "PENDING_REVIEW" } },
+    data: { approved },
+  });
+  revalidatePath(`/platform/data-upload/erp-import/${batchId}`);
+}
+
 export async function discardBatch(batchId: string) {
   await requireRole("ADMIN");
   await prisma.erpImportBatch.update({ where: { id: batchId }, data: { status: "DISCARDED" } });

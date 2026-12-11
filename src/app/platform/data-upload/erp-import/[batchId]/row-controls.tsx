@@ -6,6 +6,7 @@ import { POSITIONS, POSITION_LABEL, type Position } from "@/lib/permission-const
 import { TEAM_MAPPING_NONE } from "@/lib/erp-constants";
 import {
   toggleRowApproval,
+  setRowsApproval,
   resolvePositionMapping,
   resolveTeamMapping,
   createTeamAndMapErp,
@@ -14,6 +15,49 @@ import {
   deleteErpBatch,
   rollbackErpBatch,
 } from "../actions";
+
+export function BulkApprovalButtons({
+  batchId,
+  status,
+  total,
+  approvedCount,
+}: {
+  batchId: string;
+  status: "NEW" | "CHANGED" | "TERMINATION";
+  total: number;
+  approvedCount: number;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const setAll = (approved: boolean) =>
+    startTransition(async () => {
+      await setRowsApproval(batchId, status, approved);
+    });
+  const className =
+    "rounded border border-slate-300 bg-white px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-50";
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-sm text-slate-500">
+        {approvedCount}/{total}건 선택
+      </span>
+      <button
+        type="button"
+        disabled={isPending || approvedCount === total}
+        onClick={() => setAll(true)}
+        className={className}
+      >
+        전체 선택
+      </button>
+      <button
+        type="button"
+        disabled={isPending || approvedCount === 0}
+        onClick={() => setAll(false)}
+        className={className}
+      >
+        전체 해제
+      </button>
+    </div>
+  );
+}
 
 export function ApprovalToggle({ rowId, approved }: { rowId: string; approved: boolean }) {
   const [isPending, startTransition] = useTransition();
