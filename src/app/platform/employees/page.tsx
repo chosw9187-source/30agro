@@ -131,7 +131,13 @@ export default async function EmployeeDirectoryPage({
             ) : !selectedCard.employee ? (
               <div className="flex min-h-[200px] items-center justify-center text-sm text-slate-500 lg:h-full">직원을 찾을 수 없습니다.</div>
             ) : (
-              <EmployeeCardContent employee={selectedCard.employee} isAdmin={selectedCard.isAdmin} />
+              // key가 없으면 다른 직원을 눌러도 입력칸에 앞사람 값이 남고, 그대로 저장될 수 있다
+              <EmployeeCardContent
+                key={selectedCard.employee.id}
+                employee={selectedCard.employee}
+                isAdmin={selectedCard.isAdmin}
+                teams={selectedCard.teams}
+              />
             )}
           </div>
         </div>

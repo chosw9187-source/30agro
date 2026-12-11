@@ -18,7 +18,7 @@ export default async function EmployeeDetailPage({
   }
 
   const { userId } = await params;
-  const { allowed, employee, isAdmin, isOwnCard } = await loadEmployeeCard(userId);
+  const { allowed, employee, isAdmin, isOwnCard, teams } = await loadEmployeeCard(userId);
 
   if (!allowed) {
     return (
@@ -43,7 +43,7 @@ export default async function EmployeeDetailPage({
   return (
     <div className="flex flex-col gap-6">
       {showHomeTabs ? <HomeTabBar active="card" selfId={employee.id} /> : <BackLink fallbackHref="/platform/employees" label="목록으로" />}
-      <EmployeeCardContent employee={employee} isAdmin={isAdmin} />
+      <EmployeeCardContent key={employee.id} employee={employee} isAdmin={isAdmin} teams={teams} />
     </div>
   );
 }

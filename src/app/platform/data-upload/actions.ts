@@ -116,6 +116,49 @@ export async function deleteEducationRecord(recordId: string) {
   revalidatePath(`/platform/employees/${record.userId}`);
 }
 
+/** 인사카드 화면에서 학력사항 한 건을 직접 수정. 날짜(YYYY-MM)가 undefined면 기존 값을 그대로 둔다. */
+export async function updateEducationRecord(
+  recordId: string,
+  input: {
+    level: string;
+    school: string;
+    major: string;
+    degree: string;
+    admissionMonth?: string;
+    graduationMonth?: string;
+  }
+): Promise<{ error?: string }> {
+  await requireRole("ADMIN");
+  const level = str(input.level);
+  if (!level) return { error: "학력구분을 선택해 주세요." };
+  const school = str(input.school) ?? "";
+
+  const record = await prisma.educationRecord.findUnique({ where: { id: recordId } });
+  if (!record) return { error: "이미 삭제된 항목입니다. 새로고침해 주세요." };
+
+  const duplicate = await prisma.educationRecord.findFirst({
+    where: { userId: record.userId, level, school, NOT: { id: recordId } },
+    select: { id: true },
+  });
+  if (duplicate) return { error: "같은 학력구분·학교명이 이미 있습니다." };
+
+  await prisma.educationRecord.update({
+    where: { id: recordId },
+    data: {
+      level,
+      school,
+      major: str(input.major),
+      degree: str(input.degree),
+      order: EDUCATION_LEVEL_ORDER[level] ?? 9,
+      ...(input.admissionMonth !== undefined && { admissionDate: parseExcelDate(input.admissionMonth) }),
+      ...(input.graduationMonth !== undefined && { graduationDate: parseExcelDate(input.graduationMonth) }),
+    },
+  });
+  revalidatePath("/platform/employees");
+  revalidatePath(`/platform/employees/${record.userId}`);
+  return {};
+}
+
 export async function deleteAllEducationRecords(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _prevState: { deleted: number } | undefined
@@ -302,6 +345,43 @@ export async function addAppointmentRecord(userId: string, formData: FormData) {
     },
   });
   revalidatePath(`/platform/employees/${userId}`);
+}
+
+/** 인사카드 화면에서 발령 이력 한 건을 직접 수정. date(YYYY-MM-DD)가 undefined면 기존 발령일을 그대로 둔다. */
+export async function updateAppointmentRecord(
+  recordId: string,
+  input: {
+    date?: string;
+    type: string;
+    title: string;
+    department: string;
+    positionTitle: string;
+    jobGrade: string;
+    note: string;
+  }
+): Promise<{ error?: string }> {
+  await requireRole("ADMIN");
+  const date = input.date === undefined ? undefined : parseExcelDate(input.date);
+  if (date === null) return { error: "발령일을 입력해 주세요." };
+
+  const record = await prisma.appointmentRecord.findUnique({ where: { id: recordId } });
+  if (!record) return { error: "이미 삭제된 항목입니다. 새로고침해 주세요." };
+
+  await prisma.appointmentRecord.update({
+    where: { id: recordId },
+    data: {
+      ...(date && { date }),
+      type: str(input.type),
+      title: str(input.title),
+      department: str(input.department),
+      positionTitle: str(input.positionTitle),
+      jobGrade: str(input.jobGrade),
+      note: str(input.note),
+    },
+  });
+  revalidatePath("/platform/employees");
+  revalidatePath(`/platform/employees/${record.userId}`);
+  return {};
 }
 
 export async function deleteAppointmentRecord(recordId: string) {

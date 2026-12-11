@@ -239,6 +239,39 @@ export async function updateUserDivision(userId: string, value: string) {
   revalidatePath("/platform/org-chart");
 }
 
+function revalidateEmployeeViews() {
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/teams");
+  revalidatePath("/platform");
+  revalidatePath("/platform/employees");
+  revalidatePath("/platform/employees/[userId]", "page");
+  revalidatePath("/platform/org-chart");
+  revalidatePath("/platform/org-chart/[teamId]", "page");
+}
+
+/** 이메일은 로그인 아이디라서 비우거나 다른 직원과 겹치게 저장할 수 없다. */
+export async function updateUserEmail(userId: string, value: string): Promise<{ error?: string }> {
+  await requireRole("ADMIN");
+  const email = value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "이메일 형식이 아닙니다." };
+
+  const duplicate = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" }, NOT: { id: userId } },
+    select: { name: true, employeeNumber: true },
+  });
+  if (duplicate) return { error: `이미 ${duplicate.name}(${duplicate.employeeNumber})님이 쓰는 이메일입니다.` };
+
+  await prisma.user.update({ where: { id: userId }, data: { email } });
+  revalidateEmployeeViews();
+  return {};
+}
+
+export async function updateUserTeam(userId: string, teamId: string) {
+  await requireRole("ADMIN");
+  await prisma.user.update({ where: { id: userId }, data: { teamId: teamId || null } });
+  revalidateEmployeeViews();
+}
+
 export async function updateUserRole(
   userId: string,
   role: "ADMIN" | "EVALUATOR" | "EMPLOYEE"

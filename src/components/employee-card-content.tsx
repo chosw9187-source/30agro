@@ -3,10 +3,8 @@ import { ageInYears, tenureInYears } from "@/lib/hr-analytics";
 import { formatKSTDate } from "@/lib/format-kst";
 import { Avatar } from "@/components/avatar";
 import {
-  deleteEducationRecord,
   addEducationRecord,
   addAppointmentRecord,
-  deleteAppointmentRecord,
   addPerformanceHistory,
   deletePerformanceHistory,
   addCareerHistory,
@@ -29,6 +27,9 @@ import { GenderSelect } from "@/app/admin/users/gender-select";
 import { PositionSelect } from "@/app/admin/users/position-select";
 import { TextFieldEditor } from "@/app/admin/users/text-field-editor";
 import { DateFieldEditor } from "@/app/admin/users/date-field-editor";
+import { EmailEditor, TeamSelect } from "@/app/admin/users/card-editors";
+import { EducationRow } from "@/components/education-row";
+import { AppointmentRow } from "@/components/appointment-row";
 
 export type EmployeeCardData = {
   id: string;
@@ -46,6 +47,7 @@ export type EmployeeCardData = {
   jobFamily: string | null;
   jobGrade: string | null;
   photo: unknown;
+  teamId: string | null;
   team: { name: string; businessUnit: string | null; division: string | null } | null;
   educationRecords: {
     id: string;
@@ -154,7 +156,15 @@ function Field({ label, value }: { label: string; value: string | null | undefin
   );
 }
 
-export function EmployeeCardContent({ employee, isAdmin }: { employee: EmployeeCardData; isAdmin: boolean }) {
+export function EmployeeCardContent({
+  employee,
+  isAdmin,
+  teams = [],
+}: {
+  employee: EmployeeCardData;
+  isAdmin: boolean;
+  teams?: { id: string; name: string }[];
+}) {
   const hasPhoto = !!employee.photo;
   const isCeo = employee.position === "CEO";
 
@@ -217,12 +227,25 @@ export function EmployeeCardContent({ employee, isAdmin }: { employee: EmployeeC
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-8 p-4 @xl:grid-cols-2 @sm:p-6">
+        {isAdmin && (
+          <p className="px-4 pt-4 text-xs text-slate-500 @sm:px-6">
+            테두리가 있는 칸은 바로 수정할 수 있고, 칸을 벗어나면 저장됩니다(이메일은 저장 버튼). 사번은 ERP 연동 기준이라
+            수정할 수 없습니다. ERP에 있는 항목은 다음 ERP 업로드 때 ERP 값과 다르면 &quot;변경&quot;으로 올라옵니다.
+          </p>
+        )}
+        <div
+          className={`grid grid-cols-1 gap-8 p-4 @xl:grid-cols-2 @sm:p-6 ${isAdmin ? "[&_dd_input]:border-slate-300" : ""}`}
+        >
           <section>
             <h2 className="mb-3 text-sm font-semibold text-slate-700">기본 정보</h2>
             <dl className="grid grid-cols-1 gap-4 @md:grid-cols-2">
               <Field label="사번" value={employee.employeeNumber} />
-              <Field label="이메일" value={employee.email} />
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-slate-400">이메일</dt>
+                <dd className="text-sm break-all text-slate-800">
+                  {isAdmin ? <EmailEditor userId={employee.id} email={employee.email} /> : employee.email || "-"}
+                </dd>
+              </div>
               <div className="flex flex-col gap-0.5">
                 <dt className="text-xs text-slate-400">성별</dt>
                 <dd className="text-sm text-slate-800">
@@ -300,7 +323,16 @@ export function EmployeeCardContent({ employee, isAdmin }: { employee: EmployeeC
                     )}
                   </dd>
                 </div>
-                <Field label="팀" value={employee.team?.name} />
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-slate-400">팀</dt>
+                  <dd className="text-sm text-slate-800">
+                    {isAdmin ? (
+                      <TeamSelect userId={employee.id} teamId={employee.teamId} teams={teams} />
+                    ) : (
+                      employee.team?.name ?? "-"
+                    )}
+                  </dd>
+                </div>
                 <div className="flex flex-col gap-0.5">
                   <dt className="text-xs text-slate-400">직책</dt>
                   <dd className="text-sm text-slate-800">
@@ -355,23 +387,7 @@ export function EmployeeCardContent({ employee, isAdmin }: { employee: EmployeeC
               </thead>
               <tbody>
                 {employee.educationRecords.map((r) => (
-                  <tr key={r.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-3 py-2 font-medium">{r.level}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.school || "-"}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.major ?? "-"}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.degree ?? "-"}</td>
-                    <td className="px-3 py-2 text-slate-500">{fmtYearMonth(r.admissionDate)}</td>
-                    <td className="px-3 py-2 text-slate-500">{fmtYearMonth(r.graduationDate)}</td>
-                    {isAdmin && (
-                      <td className="px-3 py-2 text-right">
-                        <form action={deleteEducationRecord.bind(null, r.id)}>
-                          <button type="submit" className="text-xs text-red-600 hover:underline">
-                            삭제
-                          </button>
-                        </form>
-                      </td>
-                    )}
-                  </tr>
+                  <EducationRow key={r.id} record={r} isAdmin={isAdmin} />
                 ))}
               </tbody>
             </table>
@@ -668,24 +684,7 @@ export function EmployeeCardContent({ employee, isAdmin }: { employee: EmployeeC
               </thead>
               <tbody>
                 {employee.appointmentRecords.map((r) => (
-                  <tr key={r.id} className="border-b border-slate-100 last:border-0">
-                    <td className="px-3 py-2 text-slate-500">{fmtDate(r.date)}</td>
-                    <td className="px-3 py-2">{r.type ?? "-"}</td>
-                    <td className="px-3 py-2">{r.title ?? "-"}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.department ?? "-"}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.positionTitle ?? "-"}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.jobGrade ?? "-"}</td>
-                    <td className="px-3 py-2 text-slate-500">{r.note ?? "-"}</td>
-                    {isAdmin && (
-                      <td className="px-3 py-2 text-right">
-                        <form action={deleteAppointmentRecord.bind(null, r.id)}>
-                          <button type="submit" className="text-xs text-red-600 hover:underline">
-                            삭제
-                          </button>
-                        </form>
-                      </td>
-                    )}
-                  </tr>
+                  <AppointmentRow key={r.id} record={r} isAdmin={isAdmin} />
                 ))}
               </tbody>
             </table>
