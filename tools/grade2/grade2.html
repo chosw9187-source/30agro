@@ -68,7 +68,7 @@ h2{font-size:15px;margin:0 0 8px;letter-spacing:-.01em}
 .fold-btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-right:6px;border-radius:4px;border:1px solid var(--line-2);font-size:11px;color:var(--muted);background:var(--surface);vertical-align:middle;flex:none}
 .fold-btn:hover{color:var(--ink);border-color:var(--navy)} .fold-btn:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
 .panel.folded>*:not(h2):not(.bar):not(.zone-h),.crit-zone.folded>*:not(.zone-h){display:none!important} .panel.folded,.crit-zone.folded{padding-bottom:10px}
-.brief-hide{display:none!important} .panel.folded>.bar>*:not(h2){display:none!important} .panel.folded>h2,.panel.folded>.bar{margin-bottom:0!important}
+.brief-hide{display:none!important} .sheettabs .sim-toggle{margin-left:auto;align-self:center;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--muted);cursor:pointer} .panel.folded>.bar>*:not(h2){display:none!important} .panel.folded>h2,.panel.folded>.bar{margin-bottom:0!important}
 .fold-all{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 10px;font-size:12px;color:var(--muted)} .fold-all span{margin-right:auto}
 .panel + .panel{margin-top:14px}
 .grid2>.panel,.grid2eq>.panel,.critgrid>.panel,.grid2>.stack,.grid2eq>.stack{margin-top:0}
@@ -1540,13 +1540,16 @@ const STAGES=[['c','분류 기준','1차 · 2차 분류 기준 설정'],['1','1�
 function stageBar4(cur){return`<div class="stagebar" role="tablist">${STAGES.map(([k,n,d],i)=>`${i?'<span class="starr">→</span>':''}<button role="tab" data-stage="${k}" aria-selected="${cur===k}"><span class="stn">${n}</span><span class="std">${d}</span></button>`).join('')}</div>`;}
 function renderPayband(){
   const v=document.getElementById('view-payband');if(S.stage==='3')S.stage='r1';const st=['c','1','r1','2','r2','4'].includes(S.stage)?S.stage:'1';
-  const BR=isBrief();if(BR){if(st==='c')S.sheetC='c1';if(st==='1')S.sheet='class';if(st==='2')S.sheet2='s2class';}
-  const list=(st==='c'?CSHEETS:st==='2'?SHEETS2:st==='1'?SHEETS:[]).filter(x=>!BR||['c1','class','s2class'].includes(x[0]));
+  const BR=isBrief();if(BR){if(st==='c')S.sheetC='c1';if(st==='1')S.sheet='class';}
+  const NOSIM=(S.fold||[]).includes('__nosim__'); // 2차 생애연봉 시뮬레이션 · 시뮬레이션 상세 숨기기 (팀 공유)
+  if(st==='2'&&NOSIM&&S.sheet2!=='s2class')S.sheet2='s2class';
+  const list=(st==='c'?CSHEETS:st==='2'?SHEETS2:st==='1'?SHEETS:[]).filter(x=>(!BR||['c1','class','s2class','s2life','s2detail'].includes(x[0]))&&!(NOSIM&&['s2life','s2detail'].includes(x[0])));
   const key=st==='c'?(CSHEETS.some(x=>x[0]===S.sheetC)?S.sheetC:'c1'):st==='2'?(SHEETS2.some(x=>x[0]===S.sheet2)?S.sheet2:'s2class'):(SHEETS.some(x=>x[0]===S.sheet)?S.sheet:'info');
   v.innerHTML=`<h1>직급 분류 <span class="sub" style="font-size:14px">신규 기준 · 4개 기준 종합</span></h1>${stageBar4(st)}
-  <div class="sheettabs" role="tablist" ${st==='r1'||st==='r2'||st==='4'?'hidden':''}>${list.map(([k,l])=>`<button role="tab" data-sheet="${k}" aria-selected="${key===k}">${l}</button>`).join('')}</div>
+  <div class="sheettabs" role="tablist" ${st==='r1'||st==='r2'||st==='4'?'hidden':''}>${list.map(([k,l])=>`<button role="tab" data-sheet="${k}" aria-selected="${key===k}">${l}</button>`).join('')}${st==='2'?`<button type="button" id="sim-toggle" class="sim-toggle" title="생애연봉 시뮬레이션 · 시뮬레이션 상세 탭 ${NOSIM?'보이기':'숨기기'} (팀 공유 중이면 모두의 화면에 같이 적용)">${NOSIM?'▸ 시뮬레이션 보이기':'▾ 시뮬레이션 숨기기'}</button>`:''}</div>
   <div id="sheet-body"></div>`;
   v.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{S.stage=b.dataset.stage;save();renderPayband();});
+  {const tg=v.querySelector('#sim-toggle');if(tg)tg.onclick=()=>{foldPut('__nosim__',!NOSIM);if(!NOSIM)S.sheet2='s2class';foldSave();renderPayband();};}
   v.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>{if(st==='c')S.sheetC=b.dataset.sheet;else if(st==='2')S.sheet2=b.dataset.sheet;else S.sheet=b.dataset.sheet;save();renderPayband();});
   if(st==='c')({c1:sheetCrit1,c2:sheetCrit2,c3:sheetSample}[key])();
   else if(st==='r1')sheetReportN();
@@ -3014,7 +3017,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=34;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=35;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
