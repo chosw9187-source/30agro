@@ -1375,6 +1375,8 @@ function sheet2ClassN(){
   sortable(t,'s2n');bindSearch(body,'s2n',t);}
 
 /* ---- 최종 직급 ---- */
+// 최종 직급 › 비고 (사유) : 사람별 자유 입력 (p.finNote)
+function finNoteCell(p){const v=String(p.finNote||'');return`<td class="in fin-note" data-v="${esc(v)}" data-ft="${esc(v)}"><input type="text" data-fnote="${esc(pkey(p))}" value="${esc(v)}" placeholder="사유 입력" style="min-width:160px;width:100%;text-align:left"></td>`;}
 function sheetFinalN(){
   const {c,rows}=computeAll();const body=document.getElementById('sheet-body');const N=rows.length;const SP=sPeople();
   const mx={};GRADE6_DESC.forEach(g=>{mx[g]={};[4,3,2,1].forEach(x=>mx[g][x]=0);});rows.forEach(r=>{if(mx[r.p.grade]&&r.app)mx[r.p.grade][r.app]++;});
@@ -1390,19 +1392,20 @@ function sheetFinalN(){
      <tr><td class="l">2차 년차: 자동 결정</td><td>${rows.filter(r=>!r.stepManual).length}명</td></tr>
      <tr><td class="l">2차 년차: 수기 확정</td><td>${rows.filter(r=>r.stepManual).length}명</td></tr></tbody></table></div></div>
   <div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">최종 직급 (${N+SP.length}명${SP.length?` <span class="sub">G직군 ${N}명 · S직군 ${SP.length}명</span>`:''})</h2>${kfBarHTML('fin',rows,c)}${searchBoxHTML('fin')}<button id="fin-dl" type="button" class="primary">엑셀 다운로드</button></div>
-    <div class="scroll"><table id="fin-tbl" class="rno-t g2-cls"><thead><tr><th data-nosort class="rno-h">No</th><th>사번</th><th>이름</th><th>부서</th><th>직책</th><th>이전 직급</th><th class="cs cs-l">최종 직급</th><th class="cs key-col">최종 직급·년차</th><th>최종 연봉(원)<br><span style="font-weight:400">= 현 연봉 · Min ~ Max</span></th><th data-nosort>Pay-band 위치</th><th>밴드 내<br>위치(%)</th><th>판정 · 비고</th></tr></thead><tbody>
+    <div class="scroll"><table id="fin-tbl" class="rno-t g2-cls"><thead><tr><th data-nosort class="rno-h">No</th><th>사번</th><th>이름</th><th>부서</th><th>직책</th><th>이전 직급</th><th class="g-ev2">(1)<br>현직급</th><th class="g-ev2">(2)<br>년차</th><th class="g-ev2">(3)<br>직무 역할</th><th class="g-ev2">(4)<br>연봉</th><th class="cs cs-l">최종 직급</th><th class="cs key-col">최종 직급·년차</th><th>최종 연봉(원)<br><span style="font-weight:400">= 현 연봉 · Min ~ Max</span></th><th data-nosort>Pay-band 위치</th><th>밴드 내<br>위치(%)</th><th>판정 · 비고</th><th>비고 (사유)</th></tr></thead><tbody>
     ${rows.map(r=>{const p=r.p,g=r.app;const fb=g&&r.step?T2(c,g,r.step):null;const note=[r.p.final?(r.p.special?'1차 특이인원 판단':'1차 최종 확정'):'',r.stepManual?'2차 수기 년차':'',r.p.special2?'2차 특이인원':''].filter(Boolean).join(' · ');
-      return`<tr data-kf="${keyFlags(r,c).length?1:0}"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${GRADE6.indexOf(p.grade)}" data-ft="${esc(p.grade)}"><b>${esc(p.grade)}</b></td>
+      return`<tr data-kf="${keyFlags(r,c).length?1:0}"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${GRADE6.indexOf(p.grade)}" data-ft="${esc(p.grade)}"><b>${esc(p.grade)}</b></td>${[0,1,2,3].map(i=>{const G=r.G2,x=G.v[i],man=G.ov[i]!=null||(i===3&&G.exM);const t=i===3&&x==null&&G.exS?(G.exM?'연봉 제외':'피크 제외'):gTxt(x)+(man?' (수기)':i===2&&G.lead?' (팀장)':'');return`<td class="gv ${x==null?'na':G.hit(i)?'same':'diff'}" data-v="${x??''}" data-ft="${esc(t)}" title="${esc(CRIT_N[i])}${man?' · 수기 변경':''}">${esc(t)}</td>`;}).join('')}
        <td class="cs cs-l ${gCls(g)}" data-v="${g??''}" data-ft="${gTxt(g)}"><b>${gTxt(g)}</b></td><td class="cs key-col ${keyFlags(r,c).length?'key-flag':''}" data-v="${(g||0)*100+(r.step||0)}" data-ft="${s2Label(r)}" title="${esc(keyFlags(r,c).join(' · '))}"><b>${s2Label(r)}</b>${kfWhy(keyFlags(r,c))}</td>
-       <td class="num" data-v="${r.sal??''}" title="직급 년차 기준연봉 ${fW(fb)}원 (참고)">${fW(r.sal)}${bandRng(g,c)}</td>${pbCell(r.sal,g,c)}${p.peak?`<td class="l"><b>임금피크제</b> · 연봉 판정 제외${note?`<div class="note" style="margin:0">${esc(note)}</div>`:''}</td>`:pbJudge(r.sal,g,c,note)}</tr>`;}).join('')}
+       <td class="num" data-v="${r.sal??''}" title="직급 년차 기준연봉 ${fW(fb)}원 (참고)">${fW(r.sal)}${bandRng(g,c)}</td>${pbCell(r.sal,g,c)}${p.peak?`<td class="l"><b>임금피크제</b> · 연봉 판정 제외${note?`<div class="note" style="margin:0">${esc(note)}</div>`:''}</td>`:pbJudge(r.sal,g,c,note)}${finNoteCell(p)}</tr>`;}).join('')}
     ${SP.map(p=>{const gr=String(p.grade).trim().toUpperCase(),y=careerYears(p,c),lb=`${gr}·${y==null?'-':y+'년차'}`,sal=num(p.salary);
-      return`<tr data-kf="0" class="s-row"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${10+SGR.indexOf(gr)}" data-ft="${gr}"><b>${gr}</b></td>
+      return`<tr data-kf="0" class="s-row"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td><td data-v="${10+SGR.indexOf(gr)}" data-ft="${gr}"><b>${gr}</b></td><td>-</td><td>-</td><td>-</td><td>-</td>
        <td class="cs cs-l" data-v="${-1}" data-ft="${gr}"><b>${gr}</b></td><td class="cs key-col" data-v="${-100+(y||0)}" data-ft="${lb}"><b>${lb}</b></td>
-       <td class="num" data-v="${sal??''}">${fW(sal)}</td><td>-</td><td>-</td><td class="l">S직군 · 원직급 유지</td></tr>`;}).join('')}
+       <td class="num" data-v="${sal??''}">${fW(sal)}</td><td>-</td><td>-</td><td class="l">S직군 · 원직급 유지</td>${finNoteCell(p)}</tr>`;}).join('')}
     </tbody></table></div>
     <p class="note">※ S직군(S1~S4) = 분류 기준 없이 원직급 · 년차 그대로 (변경 직급 = 현직급, 1차 · 2차 분류 제외) / 최종 직급 = 1차 분류 종합 등급 (최종 확정 · 보고용 특이인원 판단 우선) / 최종 년차 = 2차 분류 결과 (수기 우선) / 최종 연봉 = 현 연봉 (Pay-band 위치 · 판정도 현 연봉 기준) / 모든 단계와 자동 연동</p></div>`;
   body.querySelector('#fin-dl').onclick=()=>saveBook(tableBook('fin-tbl','최종 직급'),`직급분류_최종직급_${stamp()}.xlsx`);
-  const t=body.querySelector('#fin-tbl');sortable(t,'fin');bindKf(body,'fin',t);bindSearch(body,'fin',t);}
+  const t=body.querySelector('#fin-tbl');sortable(t,'fin');bindKf(body,'fin',t);bindSearch(body,'fin',t);
+  t.addEventListener('change',e=>{const el=e.target;if(!el.dataset.fnote)return;const p=S.people.find(x=>pkey(x)===el.dataset.fnote);if(!p)return;const v=el.value.trim();if(v)p.finNote=v;else delete p.finNote;const td=el.closest('td');td.dataset.v=v;td.dataset.ft=v;save();toast(`${p.name} 비고 ${v?'저장':'삭제'}`);});}
 
 /* ---- 보고용: 2차 특이인원 ---- */
 function sp2Block(rows,c){const sp=rows.filter(r=>r.p.special2);const SN=stepN(c);
@@ -3017,7 +3020,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=35;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=36;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
