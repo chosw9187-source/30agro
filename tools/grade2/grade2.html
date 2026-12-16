@@ -1388,17 +1388,24 @@ function finNoteCell(p){const v=String(p.finNote||'');return`<td class="in fin-n
 function sheetFinalN(){
   const {c,rows}=computeAll();const body=document.getElementById('sheet-body');const N=rows.length;const SP=sPeople();
   const mx={};GRADE6_DESC.forEach(g=>{mx[g]={};[4,3,2,1].forEach(x=>mx[g][x]=0);});rows.forEach(r=>{if(mx[r.p.grade]&&r.app)mx[r.p.grade][r.app]++;});
+  // 이전 직급 → 직급 매트릭스 (점수제 = 현재 최종 직급 / 다수결 = (1)~(4) 다수결 직급)
+  const MJ=new Map(rows.map(r=>[r,majGrade(r.G2).g]));
+  const mxT=(get,ttl,sub)=>{const m={};GRADE6_DESC.forEach(g=>{m[g]={};[4,3,2,1].forEach(x=>m[g][x]=0);});rows.forEach(r=>{const x=get(r);if(m[r.p.grade]&&x)m[r.p.grade][x]++;});
+    return`<div class="panel"><h2>${ttl} <span class="sub">${sub}</span></h2>
+    <table class="rtbl"><thead><tr><th>이전 직급 \\ ${ttl.includes('다수결')?'다수결':'최종'}</th><th>G4</th><th>G3</th><th>G2</th><th>G1</th><th>계</th></tr></thead><tbody>
+     ${GRADE6_DESC.map(g=>`<tr><td><b>${g}</b></td>${[4,3,2,1].map(x=>`<td class="${m[g][x]?'gc'+x:''}">${m[g][x]||''}</td>`).join('')}<td><b>${[4,3,2,1].reduce((a,x)=>a+m[g][x],0)}</b></td></tr>`).join('')}
+     <tr class="tot"><td><b>계</b></td>${[4,3,2,1].map(x=>`<td><b>${rows.filter(r=>get(r)===x).length}</b></td>`).join('')}<td><b>${rows.filter(r=>get(r)).length}</b></td></tr></tbody></table></div>`;};
+  const mjDiff=rows.filter(r=>MJ.get(r)!=null&&MJ.get(r)!==r.app);const mjUp=mjDiff.filter(r=>MJ.get(r)>r.app).length,mjDn=mjDiff.length-mjUp;
   body.innerHTML=`<div class="g2-sum" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-   <div class="panel"><h2>이전 직급 → 최종 직급 <span class="sub">(단위: 명)</span></h2>
-    <table class="rtbl"><thead><tr><th>이전 직급 \\ 최종</th><th>G4</th><th>G3</th><th>G2</th><th>G1</th><th>계</th></tr></thead><tbody>
-     ${GRADE6_DESC.map(g=>`<tr><td><b>${g}</b></td>${[4,3,2,1].map(x=>`<td class="${mx[g][x]?'gc'+x:''}">${mx[g][x]||''}</td>`).join('')}<td><b>${[4,3,2,1].reduce((a,x)=>a+mx[g][x],0)}</b></td></tr>`).join('')}
-     <tr class="tot"><td><b>계</b></td>${[4,3,2,1].map(x=>`<td><b>${rows.filter(r=>r.app===x).length}</b></td>`).join('')}<td><b>${rows.filter(r=>r.app).length}</b></td></tr></tbody></table></div>
-   <div class="panel"><h2>최종 확정 현황</h2>
+   ${mxT(r=>r.app,'이전 직급 → 최종 직급','(점수제 · 단위: 명)')}
+   ${mxT(r=>MJ.get(r),'이전 직급 → 다수결 직급','(참고 시뮬레이션 · 동률은 직무 역할 · 단위: 명)')}
+   <div class="panel" style="grid-column:1 / -1"><h2>최종 확정 현황</h2>
     <table class="rtbl"><thead><tr><th>구분</th><th>인원</th></tr></thead><tbody>
      <tr><td class="l">1차 직급: 종합 등급 그대로</td><td>${rows.filter(r=>!r.p.final).length}명</td></tr>
      <tr><td class="l">1차 직급: 최종 확정 · 특이인원 판단</td><td>${rows.filter(r=>r.p.final).length}명</td></tr>
      <tr><td class="l">2차 년차: 자동 결정</td><td>${rows.filter(r=>!r.stepManual).length}명</td></tr>
-     <tr><td class="l">2차 년차: 수기 확정</td><td>${rows.filter(r=>r.stepManual).length}명</td></tr></tbody></table></div></div>
+     <tr><td class="l">2차 년차: 수기 확정</td><td>${rows.filter(r=>r.stepManual).length}명</td></tr>
+     <tr><td class="l">다수결 직급 ≠ 최종 직급 (다수결이 높음 ${mjUp} · 낮음 ${mjDn})</td><td><b>${mjDiff.length}명</b>${mjDiff.length?`<div class="sub" style="font-size:11px">${mjDiff.slice(0,8).map(r=>esc(r.p.name)+' '+gTxt(r.app)+'→'+gTxt(MJ.get(r))).join(', ')}${mjDiff.length>8?' 외':''}</div>`:''}</td></tr></tbody></table></div></div>
   <div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">최종 직급 (${N+SP.length}명${SP.length?` <span class="sub">G직군 ${N}명 · S직군 ${SP.length}명</span>`:''})</h2>${kfBarHTML('fin',rows,c)}${searchBoxHTML('fin')}<button id="fin-dl" type="button" class="primary">엑셀 다운로드</button></div>
     <div class="scroll"><table id="fin-tbl" class="rno-t g2-cls"><thead><tr><th data-nosort class="rno-h">No</th><th>사번</th><th>이름</th><th>부서</th><th>직책</th><th>이전 직급</th><th class="fch1">(1)<br>현직급</th><th class="fch2">(2)<br>년차</th><th class="fch3">(3)<br>직무 역할</th><th class="fch4">(4)<br>연봉</th><th class="fchm">기준별<br>개수</th><th class="fchm">다수결<br>직급</th><th class="cs cs-l">최종 직급</th><th class="cs key-col">최종 직급·년차</th><th>최종 연봉(원)<br><span style="font-weight:400">= 현 연봉 · Min ~ Max</span></th><th data-nosort>Pay-band 위치</th><th>밴드 내<br>위치(%)</th><th>판정 · 비고</th><th>비고 (사유)</th></tr></thead><tbody>
     ${rows.map(r=>{const p=r.p,g=r.app;const fb=g&&r.step?T2(c,g,r.step):null;const note=[r.p.final?(r.p.special?'1차 특이인원 판단':'1차 최종 확정'):'',r.stepManual?'2차 수기 년차':'',r.p.special2?'2차 특이인원':''].filter(Boolean).join(' · ');
@@ -3028,7 +3035,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=40;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=41;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
@@ -3223,7 +3230,7 @@ function briefApply(body){
   if(st==='r1'||st==='r2')re=/^[①③]/;
   if(st==='r1'){body.querySelectorAll('.rpt-top > .grow, .g3-flow').forEach(e=>e.classList.add('brief-hide'));
     T.filter(x=>/^②/.test(txt(x))).forEach(x=>x.head.classList.add('brief-hide'));}
-  if(st==='4')re=/^(이전 직급 → 최종 직급|최종 확정 현황)/;
+  if(st==='4')re=/^(이전 직급 → 최종 직급|이전 직급 → 다수결 직급|최종 확정 현황)/;
   if(!re)return;
   const hide=T.filter(x=>re.test(txt(x))),keep=T.filter(x=>!hide.includes(x)&&!hide.some(h=>h.el.contains(x.el)));
   hide.forEach(x=>{let e=x.el;while(e.parentElement&&e.parentElement!==body&&!keep.some(k=>e.parentElement.contains(k.el)))e=e.parentElement;e.classList.add('brief-hide');});
