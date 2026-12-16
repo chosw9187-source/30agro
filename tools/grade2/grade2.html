@@ -489,7 +489,7 @@ td.gv.same{color:var(--accent)!important;font-weight:800} td.gv.diff{color:var(-
 .g3-arrow span{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-size:16px} .g3-arrow small{font-size:11px;line-height:1.35}
 #fin-tbl td.fc{font-weight:700} #fin-tbl td.fc1{color:#1f4e8c;background:#eef3fa} #fin-tbl td.fc2{color:#0f6b5c;background:#ecf6f3} #fin-tbl td.fc3{color:#6a3fa0;background:#f3eefa} #fin-tbl td.fc4{color:#a0521a;background:#fbf1e8}
 #fin-tbl th.fch1{background:#1f4e8c!important;color:#fff} #fin-tbl th.fch2{background:#0f6b5c!important;color:#fff} #fin-tbl th.fch3{background:#6a3fa0!important;color:#fff} #fin-tbl th.fch4{background:#a0521a!important;color:#fff}
-#fin-tbl th.fchm{background:#4a5563!important;color:#fff} #fin-tbl td.fcm{background:#f4f5f7;text-align:center;white-space:nowrap} #fin-tbl td.fcm-g{font-size:14px} #fin-tbl td.fcm-diff{background:#fde2e1;color:#b42318}
+th.fchm,th.g-mj{background:#4a5563!important;color:#fff} td.fcm{background:#f4f5f7;text-align:center;white-space:nowrap} td.fcm-g{font-size:14px} td.fcm.fcm-diff{background:#fde2e1;color:#b42318}
 </style>
 
 <header class="top"><div class="wrap">
@@ -1381,8 +1381,8 @@ function sheet2ClassN(){
 // 다수결 시뮬레이션 : (1)~(4) 중 가장 많은 직급 (동률이면 (3) 직무 역할 직급) · 값이 없는 기준은 빼고 셈
 function majGrade(G){const v=G.v.filter(x=>x!=null);const c={};v.forEach(x=>c[x]=(c[x]||0)+1);const mx=Math.max(0,...Object.values(c));const top=Object.keys(c).filter(k=>c[k]===mx).map(Number);
   return{c,g:top.length===1?top[0]:(G.v[2]!=null?G.v[2]:null),tie:top.length>1};}
-function majCells(G,app){const m=majGrade(G);const txt=[4,3,2,1].filter(g=>m.c[g]).map(g=>`G${g} ${m.c[g]}개`).join(' · ');const ft=m.g==null?'-':'G'+m.g;
-  return`<td class="fcm" data-v="${Math.max(0,...Object.values(m.c))}" data-ft="${esc(txt)}">${esc(txt)}</td><td class="fcm fcm-g ${m.g!=null&&m.g!==app?'fcm-diff':''}" data-v="${m.g??''}" data-ft="${ft}${m.tie?' (동률→직무역할)':''}" title="${m.tie?'동률 → (3) 직무 역할 직급':'가장 많은 직급'}${m.g!=null&&m.g!==app?` · 최종 직급 ${gTxt(app)}과 다름`:''}"><b>${ft}</b>${m.tie?'<div class="sub" style="font-size:11px">동률→직무역할</div>':''}</td>`;}
+function majCells(G,app,lbl){lbl=lbl||'최종 직급';const m=majGrade(G);const txt=[4,3,2,1].filter(g=>m.c[g]).map(g=>`G${g} ${m.c[g]}개`).join(' · ');const ft=m.g==null?'-':'G'+m.g;
+  return`<td class="fcm" data-v="${Math.max(0,...Object.values(m.c))}" data-ft="${esc(txt)}">${esc(txt)}</td><td class="fcm fcm-g ${m.g!=null&&m.g!==app?'fcm-diff':''}" data-v="${m.g??''}" data-ft="${ft}${m.tie?' (동률→직무역할)':''}" title="${m.tie?'동률 → (3) 직무 역할 직급':'가장 많은 직급'}${m.g!=null&&m.g!==app?` · ${lbl} ${gTxt(app)}과 다름`:''}"><b>${ft}</b>${m.tie?'<div class="sub" style="font-size:11px">동률→직무역할</div>':''}</td>`;}
 // 최종 직급 › 비고 (사유) : 사람별 자유 입력 (p.finNote)
 function finNoteCell(p){const v=String(p.finNote||'');return`<td class="in fin-note" data-v="${esc(v)}" data-ft="${esc(v)}"><input type="text" data-fnote="${esc(pkey(p))}" value="${esc(v)}" placeholder="사유 입력" style="min-width:160px;width:100%;text-align:left"></td>`;}
 function sheetFinalN(){
@@ -1727,9 +1727,9 @@ function sheetClassN(){
   <div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">개인별 1차 분류 (${N}명)</h2><span class="sub">기준 수기 변경 <b style="color:var(--crit)">${ovN}</b>명 · (4) 연봉 적용 제외 <b>${rows.filter(r=>r.G2.exS&&r.G2.ov[3]==null).length}</b>명 (임금피크 ${rows.filter(r=>r.p.peak&&r.G2.ov[3]==null).length} · 수기 ${rows.filter(r=>r.G2.exM).length}) · 특이사항 체크 <b id="sp-count">${spN}</b>명 → 보고용</span><button id="clear-ov" type="button">수기 변경 전체 해제</button>
     ${searchBoxHTML('class')}<button id="fill4" type="button">4개 일치 인원 자동 확정</button><button id="clear4" type="button">자동 확정 해제</button><button id="dl-class" type="button" class="primary">엑셀 다운로드</button></div>
     <div class="scroll"><table id="class-tbl" class="rno-t g2-cls"><thead>
-     <tr><th colspan="12" class="g-base">기본정보</th><th colspan="4" class="g-ev g-cm">기준별 분류직급</th><th class="g-ref">참고사항</th><th colspan="3" class="g-sum">(5) 종합</th><th colspan="3" class="g-base">최종</th></tr>
+     <tr><th colspan="12" class="g-base">기본정보</th><th colspan="4" class="g-ev g-cm">기준별 분류직급</th><th class="g-ref">참고사항</th><th colspan="3" class="g-sum">(5) 종합</th><th colspan="2" class="g-mj">다수결 (참고)</th><th colspan="3" class="g-base">최종</th></tr>
      <tr><th data-nosort class="rno-h">No</th><th>사번</th><th>이름</th><th>나이</th><th>부서</th><th>직책</th><th>현직급</th><th>현직급 기간<br>(조정 포함)</th><th>조정<br>(±년)</th><th>신입 /<br>경력인정(년)</th><th>년차</th><th>현 연봉(원)</th>
-      <th class="cm cm-l">(1) 현직급<br>변환</th><th class="cm">(2) 년차</th><th class="cm">(3) 직무<br>역할</th><th class="cm cm-r">(4) 연봉<br>Pay-band</th><th class="ev1">남은<br>정년</th><th class="cs cs-l">종합<br>점수</th><th class="cs cs-r key-col">산출<br>직급</th><th>일치</th><th class="ev1">최종 확정<br>(수기)</th><th>적용<br>직급</th><th class="cg">특이사항<br>(보고용)</th></tr></thead><tbody>
+      <th class="cm cm-l">(1) 현직급<br>변환</th><th class="cm">(2) 년차</th><th class="cm">(3) 직무<br>역할</th><th class="cm cm-r">(4) 연봉<br>Pay-band</th><th class="ev1">남은<br>정년</th><th class="cs cs-l">종합<br>점수</th><th class="cs cs-r key-col">산출<br>직급</th><th>일치</th><th class="fchm">기준별<br>개수</th><th class="fchm">다수결<br>직급</th><th class="ev1">최종 확정<br>(수기)</th><th>적용<br>직급</th><th class="cg">특이사항<br>(보고용)</th></tr></thead><tbody>
     ${rows.map(r=>{const p=r.p,G=r.G2;const cell=(i,txt,v)=>`<td class="gv ${G.v[i]==null?'na':G.hit(i)?'same':'diff'} ${i===0?'ev1':''}" data-v="${v??''}" data-ft="${esc(txt)}">${txt}</td>`;
       return`<tr class="${r.fin?'confirmed':''}"><td class="rno"></td><td>${esc(p.id)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.age)}</td><td class="l">${esc(p.dept)}</td><td>${esc(p.title)}</td>
        <td data-v="${GRADE6.indexOf(p.grade)}" data-ft="${esc(p.grade)}">${esc(p.grade)}</td><td data-v="${periodMonths(p)??''}" class="${num(p.adj)?'adjc':''}">${esc(periodText(p))}${gradeYears(p)!=null?` <span class="sub">(${gradeYears(p)}년차)</span>`:''}</td><td data-v="${num(p.adj)??''}">${num(p.adj)?(num(p.adj)>0?'+':'')+num(p.adj):''}</td><td data-v="${p.newbie?-1:(num(p.career)??'')}" data-ft="${p.newbie?'신입':(num(p.career)?num(p.career):'경력')}">${p.newbie?'<span class="pill p-auto">신입</span>':(num(p.career)?num(p.career):'')}</td>
@@ -1737,7 +1737,7 @@ function sheetClassN(){
        ${[0,1,2,3].map(i=>ocell(r,i,c)).join('')}
        <td class="ev1 ref" data-v="${r.rem??''}">${r.rem==null?'-':r.rem+'년'}</td>
        <td class="num cs cs-l" data-v="${G.score??''}"><b>${score1(G.score,S.crit)}</b></td><td class="cs cs-r key-col" data-v="${r.comp??''}" data-ft="${gTxt(r.comp)}"><b>${gTxt(r.comp)}</b></td>
-       <td data-v="${G.agree}" data-ft="${G.agree}/${G.avail}" class="${G.avail&&G.agree===G.avail?'c-fin':G.agree<=1?'c-bad':''}">${G.agree}/${G.avail}</td>
+       <td data-v="${G.agree}" data-ft="${G.agree}/${G.avail}" class="${G.avail&&G.agree===G.avail?'c-fin':G.agree<=1?'c-bad':''}">${G.agree}/${G.avail}</td>${majCells(G,r.comp,'산출 직급')}
        <td class="fin ev1" data-v="${finRank(p.final)}" data-ft="${esc(p.final||'미확정')}"><select data-fk="${esc(pkey(p))}" title="${finTitle(r,c)}" class="${finCls(r,c)}"><option value="">미확정</option>${['G4','G3','G2','G1'].map(g=>`<option ${p.final===g?'selected':''}>${g}</option>`).join('')}</select>${p.finalAuto?'<span class="fintag">자동</span>':''}</td>
        <td data-v="${r.app??''}" data-ft="${gTxt(r.app)}"><b>${gTxt(r.app)}</b></td>
        <td class="cg spc${p.special?' on':''}" data-v="${p.special?1:0}" data-ft="${p.special?'특이':''}"><input type="checkbox" data-spk="${esc(pkey(p))}" ${p.special?'checked':''} aria-label="${esc(p.name)} 특이사항"></td></tr>`;}).join('')}
@@ -3028,7 +3028,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=39;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=40;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
