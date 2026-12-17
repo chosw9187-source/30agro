@@ -693,11 +693,11 @@ const sPeople=()=>S.people.filter(p=>String(p.name||'').trim()&&isSJob(p));
 // S직군 시뮬레이션 : (1) 현직급 = 그대로 · (2) 총 년차 = 동일 · (3) 직무 역할 = 동일 · (4) 연봉 = S Pay-band (S1~S4 하한이 모두 있을 때만, 없으면 현직급)
 const sN=x=>/^S[1-4]$/.test(String(x||'').toUpperCase())?+String(x)[1]:null;
 function sCalc(p,c){const gr=String(p.grade).trim().toUpperCase(),k=SGR.indexOf(gr)+1,yrs=careerYears(p,c);
-  const ys=(c.sYStart||[]).map(num),yOk=ys.length===3&&ys.every(x=>x!=null);
+  const ys=(c.sYStart||[]).map(num),yDef=ys.map((x,i)=>x!=null?{g:i+2,s:x}:null).filter(Boolean),yOk=yDef.length>0;
   const sb=(c.sBands||[]).map(b=>num((b||[])[0])),bOk=sb.length===4&&sb.every(x=>x!=null);const sal=num(p.salary),m=sal==null?null:sal/1e4;
   let a3=k;if(bOk&&m!=null){a3=1;sb.forEach((lo,i)=>{if(m>=lo)a3=i+1;});}
   const exM=(p.ov||[])[3]==='EX';if(p.peak||exM)a3=null;
-  const auto=[sN((c.sMap||{})[gr])||k,yOk&&yrs!=null?(yrs>=ys[2]?4:yrs>=ys[1]?3:yrs>=ys[0]?2:1):k,sN((c.sRole||{})[gr])||k,a3];
+  const auto=[sN((c.sMap||{})[gr])||k,yOk&&yrs!=null?yDef.reduce((g,d)=>yrs>=d.s&&d.g>g?d.g:g,1):k,sN((c.sRole||{})[gr])||k,a3];
   const ov=[0,1,2,3].map(i=>sN((p.ov||[])[i]));const v=auto.map((x,i)=>ov[i]!=null?ov[i]:x);
   let sw=0,ss=0;v.forEach((x,i)=>{const w=+c.w[i]||0;if(x!=null&&w>0){sw+=w;ss+=w*x;}});const score=sw?ss/sw:null;
   const comp=score==null?k:compOfScore(score,c);
@@ -1633,17 +1633,17 @@ function newCritHTML(c,ro){ // ro=true: 보고용 읽기 전용
 // 1차 분류 기준 · S직군 (G직군과 같은 구조, 비우면 현직급 그대로)
 function sCritHTML(c,ro){
   const ssel=(path,val)=>ro?`<b>${esc(val)}</b>`:`<select data-crit="${path}">${SGR.map(g=>`<option ${val===g?'selected':''}>${g}</option>`).join('')}</select>`;
-  const inp=(path,val)=>ro?`${esc(val)}`:`<input type="number" min="0" data-crit="${path}" value="${esc(val??'')}" placeholder="비움 = 현직급">`;
+  const inp=(path,val,ph)=>ro?`${esc(val)}`:`<input type="number" min="0" data-crit="${path}" value="${esc(val??'')}" placeholder="${ph||'비움 = 현직급'}">`;
   const td=x=>`<td class="${ro?'':'in'}">${x}</td>`;const SD=[...SGR].reverse();const SP=sPeople();
-  const ys=c.sYStart||['','',''],sb=c.sBands||defaultCrit().sBands,yOk=ys.every(x=>num(x)!=null),bOk=sb.every(b=>num((b||[])[0])!=null);
-  const yr=i=>{if(!yOk)return'-';const st=[0,...ys.map(Number)];return i<3?`${st[i]}~${st[i+1]-1}년차`:`${st[3]}년차 이상`;};
+  const ys=c.sYStart||['','',''],sb=c.sBands||defaultCrit().sBands,yOk=ys.some(x=>num(x)!=null),bOk=sb.every(b=>num((b||[])[0])!=null);
+  const yr=i=>{if(!yOk)return'-';const st=[0,...ys.map(num)];if(st[i]==null)return'미사용';const nx=st.slice(i+1).find(x=>x!=null);return nx==null?`${st[i]}년차 이상`:`${st[i]}~${nx-1}년차`;};
   return`<div class="crit-zone s-zone" style="margin-top:16px"><div class="zone-h"><b>1차 분류 기준 · S직군</b><span>(1)~(4) 기준별 분류직급 → (5) 종합 등급 · 대상 ${SP.length}명 · 비운 칸은 현직급 그대로</span></div>
   <div class="g2-crit r3">
   <div class="panel"><h2>(1) 현직급 → 변경 직급</h2><div class="tw"><table class="crit-tbl"><thead><tr><th>현직급</th><th>변경 직급</th><th>인원</th></tr></thead><tbody>
     ${SD.map(g=>`<tr><td><b>${g}</b></td>${td(ssel('sMap.'+g,(c.sMap||{})[g]||g))}<td>${SP.filter(p=>String(p.grade).toUpperCase()===g).length}명</td></tr>`).join('')}</tbody></table></div><p class="note">※ 기본 = 현직급 그대로</p></div>
   <div class="panel"><h2>(2) 년차 기준</h2><div class="tw"><table class="crit-tbl"><thead><tr><th>직급</th><th>시작 년차</th><th>구간</th></tr></thead><tbody>
-    ${[3,2,1,0].map(i=>`<tr><td><b>S${i+1}</b></td>${i===0?'<td>0</td>':td(inp('sYStart.'+(i-1),ys[i-1]))}<td>${yr(i)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note">※ 년차 = G직군과 같은 총 년차 / S2~S4 시작 년차를 모두 넣으면 적용, 하나라도 비면 현직급 그대로${yOk?'':' (현재 미설정)'}</p></div>
+    ${[3,2,1,0].map(i=>`<tr><td><b>S${i+1}</b></td>${i===0?'<td>0</td>':td(inp('sYStart.'+(i-1),ys[i-1],'비움 = 미사용'))}<td>${yr(i)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">※ 년차 = G직군과 같은 총 년차 / 입력한 시작 년차부터 바로 적용 (빈 직급은 미사용) / 모두 비우면 현직급 그대로${yOk?'':' (현재 미설정)'}</p></div>
   <div class="panel"><h2>(3) 직무 역할</h2><div class="tw"><table class="crit-tbl"><thead><tr><th>현직급</th><th>직무 역할 직급</th></tr></thead><tbody>
     ${SD.map(g=>`<tr><td><b>${g}</b></td>${td(ssel('sRole.'+g,(c.sRole||{})[g]||g))}</tr>`).join('')}</tbody></table></div><p class="note">※ 기본 = 현직급 그대로</p></div></div>
   <div class="g2-crit r2">
@@ -3090,7 +3090,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=45;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=46;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
