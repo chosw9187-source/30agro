@@ -899,7 +899,7 @@ const finRank=f=>/^G[1-4]$/.test(f||'')?+f[1]:9;
 /* =========================================================
    4. 사이트 ① Pay-band 분류 · 시뮬레이션 (엑셀 시트 재현)
    ========================================================= */
-const SHEETS=[['info','기본정보'],['class','1차 분류 (산출 직급)']];
+const SHEETS=[['info','기본정보'],['class','1차 분류 · G직군 (산출 직급)'],['sclass','1차 분류 · S직군']];
 const SHEETS2=[['s2class','2차 분류 (직급 년차)'],['s2life','생애연봉 시뮬레이션'],['s2detail','시뮬레이션 상세']];
 function stageBar(cur,attr,rpt){return`<div class="stagebar" role="tablist">
   <button role="tab" ${attr}="1" aria-selected="${cur!=='2'&&cur!=='3'}"><span class="stn">1차 분류</span><span class="std">직급 G1~G4 확정</span></button><span class="starr">→</span>
@@ -1574,8 +1574,8 @@ function renderPayband(){
   else if(st==='r2')sheetReport2N();
   else if(st==='4')sheetFinalN();
   else if(st==='2')({s2class:sheet2ClassN,s2life:sheet2Life,s2detail:sheet2Detail}[key]||sheet2ClassN)();
-  else({info:sheetInfoN,class:sheetClassN,life:sheetLife,detail:sheetDetail}[key]||sheetInfoN)();
-  {const ns=sPeople().length;const sb=document.getElementById('sheet-body');if(ns&&sb&&(st==='2'||st==='r1'||st==='r2'))sb.insertAdjacentHTML('afterbegin',`<p class="note s-note" style="margin:10px 0 0">※ S직군 ${ns}명은 1차 분류 › S직군 표에서 S직군 기준으로 분류 (2차 · 보고 집계 제외) → 최종 직급에서 확인</p>`);}
+  else({info:sheetInfoN,class:sheetClassN,sclass:sheetClassS,life:sheetLife,detail:sheetDetail}[key]||sheetInfoN)();
+  {const ns=sPeople().length;const sb=document.getElementById('sheet-body');if(ns&&sb&&st==='1'&&key==='class')sb.insertAdjacentHTML('afterbegin',`<p class="note s-note" style="margin:10px 0 0">※ S직군 ${ns}명은 「1차 분류 · S직군」 탭에서 S직군 기준으로 분류</p>`);if(ns&&sb&&(st==='2'||st==='r1'||st==='r2'))sb.insertAdjacentHTML('afterbegin',`<p class="note s-note" style="margin:10px 0 0">※ S직군 ${ns}명은 1차 분류 › S직군 표에서 S직군 기준으로 분류 (2차 · 보고 집계 제외) → 최종 직급에서 확인</p>`);}
 }
 
 /* ---- 분류 기준 › 1차 분류 기준 ---- */
@@ -1785,8 +1785,12 @@ function sheetClassN(){
   body.querySelector('#clear4').onclick=()=>{let n=0;S.people.forEach(p=>{if(p.final&&p.finalAuto){p.final='';delete p.finalAuto;n++;}});save();sheetClassN();toast(n?`자동 확정 ${n}명을 미확정으로 되돌렸습니다. 직접 고른 값은 유지됩니다.`:'해제할 자동 확정이 없습니다.');};
   body.querySelector('#dl-class').onclick=()=>saveBook(tableBook('class-tbl','1차 분류'),`직급분류_1차분류_${stamp()}.xlsx`);
   sortable(t,'class');bindSearch(body,'class',t);
-  // S직군 1차 분류 (S직군 기준)
-  const SP=sPeople();if(SP.length){const X=SP.map(p=>({p,x:sCalc(p,c)}));
+}
+
+
+// 1차 분류 · S직군 탭
+function sheetClassS(){const c=S.crit;const body=document.getElementById('sheet-body');body.innerHTML='';
+    const SP=sPeople();if(SP.length){const X=SP.map(p=>({p,x:sCalc(p,c)}));
     const ssel=(p,x,i)=>{const o=x.ov[i];const ex=i===3&&x.exM;return`<td class="cm ${i===0?'cm-l':i===3?'cm-r':''} gv ${o!=null||ex?'ovr':''}" data-v="${x.v[i]??''}" data-ft="${esc(x.t[i])}"><select class="gsel ${o!=null||ex?'ov':''}" data-sovk="${esc(pkey(p))}" data-sovi="${i}"><option value="">${esc(x.t[i].replace(' (수기)',''))}</option>${['S4','S3','S2','S1'].map(g=>`<option value="${g}" ${o!=null&&'S'+o===g?'selected':''}>${g} 수기</option>`).join('')}${i===3&&!p.peak?`<option value="EX" ${ex?'selected':''}>연봉 제외</option>`:''}</select></td>`;};
     body.insertAdjacentHTML('beforeend',`<div class="panel" style="margin-top:14px"><div class="bar"><h2 class="grow" style="margin:0">개인별 1차 분류 · S직군 (${SP.length}명)</h2><span class="sub">S직군 기준 (분류 기준 › 1차 분류 기준 · S직군) · 산출 직급 ${[4,3,2,1].map(g=>`S${g} ${X.filter(o=>o.x.comp===g).length}명`).join(' · ')}</span></div>
     <div class="scroll"><table id="s1-tbl" class="rno-t g2-cls"><thead><tr><th data-nosort class="rno-h">No</th><th>사번</th><th>이름</th><th>부서</th><th>직책</th><th>현직급</th><th>년차</th><th>현 연봉(원)</th>
@@ -1795,9 +1799,9 @@ function sheetClassN(){
        ${[0,1,2,3].map(i=>ssel(p,x,i)).join('')}<td class="num cs cs-l" data-v="${x.score??''}"><b>${score1(x.score,c)}</b></td><td class="cs cs-r key-col" data-v="${x.comp}" data-ft="S${x.comp}"><b>S${x.comp}</b></td>
        <td class="fcm" data-v="${Math.max(0,...Object.values(x.cnt))}" data-ft="${esc(x.cntTxt)}">${esc(x.cntTxt)}</td><td class="fcm fcm-g key-col ${x.mj!==x.comp?'fcm-diff':''}" data-v="${x.mj}" data-ft="S${x.mj}"><b>S${x.mj}</b>${x.tie?'<div class="sub" style="font-size:11px">동률→직무역할</div>':''}</td></tr>`).join('')}</tbody></table></div>
     <p class="note">※ 비운 기준(년차 · 연봉 밴드 미설정)은 현직급 그대로 「(현직급)」 표시 / 선택칸에서 수기 변경 가능 / 2차 분류는 하지 않고 최종 직급 = 산출 직급 · 총 년차</p></div>`);
-    const st=body.querySelector('#s1-tbl');st.addEventListener('change',e=>{const el=e.target;if(!el.dataset.sovk)return;const p=S.people.find(x=>pkey(x)===el.dataset.sovk);if(!p)return;p.ov=p.ov||['','','',''];p.ov[+el.dataset.sovi]=el.value;if(!p.ov.some(Boolean))delete p.ov;save();const y=window.scrollY;sheetClassN();window.scrollTo(0,y);});
-    sortable(st,'s1');}}
-
+    const st=body.querySelector('#s1-tbl');st.addEventListener('change',e=>{const el=e.target;if(!el.dataset.sovk)return;const p=S.people.find(x=>pkey(x)===el.dataset.sovk);if(!p)return;p.ov=p.ov||['','','',''];p.ov[+el.dataset.sovi]=el.value;if(!p.ov.some(Boolean))delete p.ov;save();const y=window.scrollY;sheetClassS();window.scrollTo(0,y);});
+    sortable(st,'s1');}
+  if(!SP.length)body.innerHTML='<p class="note" style="margin-top:14px">S직군(S1~S4) 인원이 없습니다. 기본정보 · 엑셀에서 현직급을 S1~S4로 넣으면 여기에 나옵니다.</p>';}
 /* ---- 보고용 ---- */
 function sheetReportN(){
   const {c,rows}=computeAll();const body=document.getElementById('sheet-body');const N=rows.length;
