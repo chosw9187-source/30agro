@@ -1234,17 +1234,17 @@ function tenureParts(p){const h=new Date(dateStr(p.hire)),g=new Date(dateStr(p.g
     const a=Math.round((num(p.adj)||0)*12);const per=m==null?periodMonths(p):m+a;return{newbie:true,pre:0,per,car:0,total:Math.max(0,per||0),ok:per!=null};}
   const per=periodMonths(p);const car=Math.round((num(p.career)||0)*12);
   return{pre,per,car,total:Math.max(0,(pre||0)+(per||0)+car),ok:per!=null||pre!=null||car!==0};}
-// 년차 = 기준일 연도 − 입사 연도 + 경력인정(년) + 조정(±년)  (예: 27년 기준 26년 입사 = 1년차, 23년 입사 = 4년차 + 경력인정 + 조정)
-//   신입은 경력인정 없음 (조정은 반영) / 소수는 올림, 최소 0년차 (G1 = 0~6년차)
+// 년차 = 기준일 연도 − 입사 연도 + 경력인정(년) + 조정(±년)  (예: 27년 기준 27년 입사 = 1년차, 26년 입사 = 2년차, 23년 입사 = 5년차 + 경력인정 + 조정)
+//   신입은 경력인정 없음 (조정은 반영) / 소수는 올림, 최소 1년차
 function yearParts(p){const h=new Date(dateStr(p.hire));const ry=REFD().getFullYear();
   if(isNaN(h))return null;return{by:h.getFullYear(),ry,base:ry-h.getFullYear(),car:p.newbie?0:(num(p.career)||0),adj:num(p.adj)||0};}
-function autoYears(p){const y=yearParts(p);if(!y)return null;return Math.max(0,Math.ceil(y.base+y.car+y.adj-1e-9));}
+function autoYears(p){const y=yearParts(p);if(!y)return null;return Math.max(1,Math.ceil(y.base+1+y.car+y.adj-1e-9));} // 입사 연도 = 1년차 (0년차 없음)
 // 년차: 기본정보에서 수기 입력(p.yrsM)이 있으면 그 값 우선
 function careerYears(p,c){const m=num(p.yrsM);if(m!=null&&m>=1)return Math.round(m);return autoYears(p);}
 function tenureTip(p){const y=yearParts(p);if(!y)return'입사일이 없어 계산 불가';const a=autoYears(p);
-  return`${y.ry}년 − ${y.by}년 입사 = ${y.base}년${y.car?` + 경력인정 ${y.car}년`:''}${y.adj?` ${y.adj>0?'+':'−'} 조정 ${Math.abs(y.adj)}년`:''} → ${a}년차${y.base+y.car+y.adj<0?' (최소 0년차)':''}`;}
+  return`${y.ry}년 − ${y.by}년 입사 + 1 = ${y.base+1}년차${y.car?` + 경력인정 ${y.car}년`:''}${y.adj?` ${y.adj>0?'+':'−'} 조정 ${Math.abs(y.adj)}년`:''} → ${a}년차${y.base+1+y.car+y.adj<1?' (최소 1년차)':''}`;}
 function yearGrade(y,c){if(y==null)return null;const s=c.yStart;return y>=s[3]?4:y>=s[2]?3:y>=s[1]?2:1;}
-function yearRange(i,c){const s=c.yStart;return i<3?`${i===0?0:s[i]}~${s[i+1]-1}년차`:`${s[3]}년차 이상`;}
+function yearRange(i,c){const s=c.yStart;return i<3?`${i===0?1:s[i]}~${s[i+1]-1}년차`:`${s[3]}년차 이상`;}
 function roleGrade(role,c){const r=(c.roles||[]).find(x=>x[0]===role);return r?gN(r[1]):null;}
 function salVal(k){if(!k)return null;if(k==='밴드 미달')return 1;if(k==='밴드 초과')return 4;return CLS_RANK[k];} // 중첩 = 중간값(G1·G2 = 1.5)
 // (3) 직무 역할 미입력 → (1) 변경 직급에 해당하는 역할 자동 적용
@@ -1613,10 +1613,10 @@ function newCritHTML(c,ro){ // ro=true: 보고용 읽기 전용
     <p class="note">※ 현직급 년차 = 년차 기준일 연도 − 현직급 발령 연도 + 조정(±년) (발령 연도 = 1년차) / 시작점 이상이면 그 변경 직급</p></div>
   <div class="panel"><h2>(2) 년차 기준</h2><div class="tw">
     <table class="crit-tbl"><thead><tr><th>직급</th><th>시작 년차</th><th>구간</th></tr></thead><tbody>
-    ${[3,2,1,0].map(i=>`<tr><td><b>G${i+1}</b></td>${i===0?'<td>0</td>':td(inp('yStart.'+i,c.yStart[i],2))}<td>${yearRange(i,c)}</td></tr>`).join('')}</tbody></table>
+    ${[3,2,1,0].map(i=>`<tr><td><b>G${i+1}</b></td>${i===0?'<td>1</td>':td(inp('yStart.'+i,c.yStart[i],2))}<td>${yearRange(i,c)}</td></tr>`).join('')}</tbody></table>
     </div>
     <table class="crit-tbl" style="margin-top:6px"><tbody><tr><td class="l"><b>년차 기준일</b></td><td class="${ro?'':'in'}">${ro?dotDate(c.refDate||REF_DEFAULT):`<input type="date" data-crit="refDate" value="${esc(c.refDate||REF_DEFAULT)}">`}</td></tr></tbody></table>
-    <p class="note">※ 년차 = 기준일 연도 − 입사 연도 + 경력인정 + 조정(±년) (예: 27년 기준 26년 입사 = 1년차, 23년 입사 = 4년차 + 경력인정 + 조정) / 신입은 경력인정 없음 / 오늘 날짜와 무관</p></div>
+    <p class="note">※ 년차 = 기준일 연도 − 입사 연도 + 1 + 경력인정 + 조정(±년) (예: 27년 기준 27년 입사 = 1년차, 26년 입사 = 2년차, 23년 입사 = 5년차 + 경력인정 + 조정) / 신입은 경력인정 없음 / 오늘 날짜와 무관</p></div>
   <div class="panel"><h2>(3) 직무 역할</h2><div class="pair pair-r tw">
     <table class="crit-tbl"><thead><tr><th>현직급</th><th>직무 역할<br>직급</th></tr></thead><tbody>
     ${GRADE6_DESC.map(g=>`<tr><td><b>${g}</b></td>${td(gsel('roleMap.'+g,(c.roleMap||c.gmap)[g]))}</tr>`).join('')}</tbody></table>
@@ -1734,7 +1734,7 @@ function sheetInfoN(){
   body.innerHTML=`<div class="panel"><div class="bar"><h2 class="grow" style="margin:0">인원 기본정보 <span class="sub">(노란 칸 입력 · 직무 역할 · 인사평가 선택)</span></h2>
     ${searchBoxHTML('info')}<button id="yrs-clear" type="button">년차(수기) 전체 해제</button><button id="add-row" type="button">행 추가</button><button id="dl-tpl" type="button">업로드 양식</button><button id="dl-info" type="button" class="primary">엑셀 다운로드</button></div>
     <div class="scroll"><table id="info-tbl" class="info rno-t"><thead><tr><th data-nosort></th><th data-nosort class="rno-h">No</th>${INFO_COLS2.map(x=>`<th style="min-width:${x[3]}px">${x[1]}</th>`).join('')}</tr></thead><tbody></tbody></table></div>
-    <p class="note">※ 년차 = 기준일(2027.01.01) 연도 − 입사 연도 + 경력인정 + 조정 (분류 기준 › 1차 분류 기준 (2)) / 인사평가는 참고용 (승진 누락은 분류 기준 ⑧ 승진 단계별 누락 횟수로 전 인원 동일 적용) / 엑셀 불러오기는 머리글 이름으로 열을 찾음 (이 화면의 엑셀 다운로드 파일을 그대로 다시 올릴 수 있음)</p></div>`;
+    <p class="note">※ 년차 = 기준일 연도 − 입사 연도 + 1 + 경력인정 + 조정 (분류 기준 › 1차 분류 기준 (2)) / 인사평가는 참고용 (승진 누락은 분류 기준 ⑧ 승진 단계별 누락 횟수로 전 인원 동일 적용) / 엑셀 불러오기는 머리글 이름으로 열을 찾음 (이 화면의 엑셀 다운로드 파일을 그대로 다시 올릴 수 있음)</p></div>`;
   const tb=body.querySelector('#info-tbl tbody');
   tb.innerHTML=S.people.map((p,i)=>`<tr data-i="${i}"><td><button class="row-del" type="button" data-del="${i}" aria-label="${esc(p.name)} 행 삭제">×</button></td><td class="rno"></td>${INFO_COLS2.map(([k,,t])=>{
     if(t==='auto')return`<td class="auto" data-auto="${k}"></td>`;
@@ -3104,7 +3104,7 @@ route();
    - 로컬(ZIP · 파일)에서는 claude.use 가 없어 지금처럼 이 브라우저에만 저장
    - 쓰기는 사람이 값을 바꿨을 때만 (save → 0.7초 뒤 바뀐 문서만 전송)
    ========================================================= */
-const APP_V=50;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
+const APP_V=51;   // 사이트 버전 — 올릴 때마다 1씩 올림. 공유 저장소 config/app 보다 낮으면 자동 새로고침
 const SYNC={db:null,on:false,ready:false,ro:false,remote:{},crit:null,sample:null,meta:null,busy:false,again:false,timer:null,
   cols:null,fold:null,got:{people:false,meta:false,crit:false,sample:false,cols:false,fold:false},deferred:false,errShown:false,stale:false};
 const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):(v&&typeof v==='object')?Object.keys(v).sort().reduce((o,k)=>(o[k]=sortKeys(v[k]),o),{}):v;
