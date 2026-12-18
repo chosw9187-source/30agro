@@ -599,6 +599,8 @@ function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){}}
    1. 엑셀 로직 이식 (기본정보 · 계산 시트)
    ========================================================= */
 const num=v=>{if(v===''||v==null)return null;const n=typeof v==='number'?v:+String(v).replace(/[,\s원]/g,'');return isFinite(n)?n:null;};
+// 년차(수기) 1회 보정 : 입사 연도 = 1년차 기준으로 바뀐 데 맞춰 기존 수기 년차 +1 (2026.12.18)
+if(!S.crit.yrsMv2){let n=0;(S.people||[]).forEach(p=>{const m=num(p.yrsM);if(m!=null&&String(p.yrsM).trim()!==''){p.yrsM=Math.round(m)+1;n++;}});S.crit.yrsMv2=1;if(n)setTimeout(()=>{try{save();toast(`년차(수기) ${n}명을 1년씩 올렸습니다 (입사 연도 = 1년차 기준)`);}catch(e){}},800);}
 const ovW=v=>{const n=num(v);if(n==null)return null;return n<100000?n*10000:n;};
 const stayYears=(c,g)=>(+c.stay[g-1][0]||0)+(+c.stay[g-1][1]||0); // g=1..3 : G g → G g+1
 
